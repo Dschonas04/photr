@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+## 2.0.2: 2026-11-29
+
+### Sicherheit
+- Die Listen der Anmeldesperre sind begrenzt (höchstens 20 bekannte Adressen je Konto, 100.000 insgesamt) und werden höchstens einmal je Minute aufgeräumt statt bei jedem Fehlversuch. Viele Fehlversuche von vielen Adressen können den Dienst so nicht mehr ausbremsen.
+
 ## 2.0.1: 2026-11-29
 
 ### Sicherheit

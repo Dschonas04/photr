@@ -92,7 +92,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	ip := middleware.Netz(c.ClientIP())
 	paar := ip + "|" + email
-	if h.bremseIP.Gesperrt(ip) || h.bremsePaar.Gesperrt(paar) || (h.bremseKonto.Gesperrt(email) && !h.bekannt.Ist(paar)) {
+	if h.bremseIP.Gesperrt(ip) || h.bremsePaar.Gesperrt(paar) || (h.bremseKonto.Gesperrt(email) && !h.bekannt.Ist(email, ip)) {
 		fehler(c, http.StatusTooManyRequests, "Zu viele Fehlversuche. Bitte versuche es in einer Viertelstunde noch einmal.")
 		return
 	}
@@ -113,7 +113,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 	h.bremsePaar.Erfolg(paar)
-	h.bekannt.Merken(paar)
+	h.bekannt.Merken(email, ip)
 	h.antworten(c, http.StatusOK, user)
 }
 

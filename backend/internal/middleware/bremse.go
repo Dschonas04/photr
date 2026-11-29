@@ -9,11 +9,12 @@ import (
 // Bremse zählt Fehlversuche je Schlüssel (etwa IP oder E-Mail) in einem
 // Zeitfenster. Wer die Grenze erreicht, muss warten, bis das Fenster abläuft.
 type Bremse struct {
-	mu      sync.Mutex
-	grenze  int
-	fenster time.Duration
-	jetzt   func() time.Time
-	eintrag map[string]*versuche
+	mu       sync.Mutex
+	grenze   int
+	fenster  time.Duration
+	jetzt    func() time.Time
+	eintrag  map[string]*versuche
+	geraeumt time.Time
 }
 
 type versuche struct {
@@ -45,7 +46,10 @@ func (b *Bremse) Fehlschlag(schluessel string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	now := b.jetzt()
-	if len(b.eintrag) > 10000 {
+	// Höchstens einmal je Minute aufräumen, nicht bei jedem Fehlversuch. Die
+	// Tabelle wächst damit nur um das, was in ein Zeitfenster passt.
+	if now.Sub(b.geraeumt) > time.Minute {
+		b.geraeumt = now
 		for k, v := range b.eintrag {
 			if now.Sub(v.beginn) > b.fenster {
 				delete(b.eintrag, k)

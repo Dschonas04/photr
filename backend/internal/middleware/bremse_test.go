@@ -44,12 +44,24 @@ func TestBekannt(t *testing.T) {
 	b := NeueBekannt(time.Hour)
 	jetzt := time.Unix(1000, 0)
 	b.jetzt = func() time.Time { return jetzt }
-	b.Merken("a")
-	if !b.Ist("a") || b.Ist("b") {
+	b.Merken("tom", "a")
+	if !b.Ist("tom", "a") || b.Ist("tom", "b") || b.Ist("lena", "a") {
 		t.Fatal("falsch gemerkt")
 	}
+	// Je Konto höchstens 20: die älteste fällt heraus.
+	for i := 0; i < bekanntJeKonto; i++ {
+		jetzt = jetzt.Add(time.Second)
+		b.Merken("tom", string(rune('A'+i)))
+	}
+	if b.Ist("tom", "a") || !b.Ist("tom", "A") || len(b.konten["tom"]) != bekanntJeKonto || b.anzahl != bekanntJeKonto {
+		t.Fatalf("Grenze je Konto: %d Einträge, Zähler %d", len(b.konten["tom"]), b.anzahl)
+	}
 	jetzt = jetzt.Add(2 * time.Hour)
-	if b.Ist("a") {
+	if b.Ist("tom", "A") {
 		t.Fatal("läuft nicht ab")
+	}
+	b.Merken("lena", "x")
+	if b.anzahl != 1 || len(b.konten) != 1 {
+		t.Fatalf("aufräumen: Zähler %d, Konten %d", b.anzahl, len(b.konten))
 	}
 }

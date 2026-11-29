@@ -39,3 +39,17 @@ func TestNetz(t *testing.T) {
 		}
 	}
 }
+
+func TestBekannt(t *testing.T) {
+	b := NeueBekannt(time.Hour)
+	jetzt := time.Unix(1000, 0)
+	b.jetzt = func() time.Time { return jetzt }
+	b.Merken("a")
+	if !b.Ist("a") || b.Ist("b") {
+		t.Fatal("falsch gemerkt")
+	}
+	jetzt = jetzt.Add(2 * time.Hour)
+	if b.Ist("a") {
+		t.Fatal("läuft nicht ab")
+	}
+}

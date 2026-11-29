@@ -30,12 +30,16 @@ type AuthHandler struct {
 	// Gegen Raten von vielen Adressen aus: je Konto eine hohe Grenze, die ein
 	// einzelner Störer kaum erreicht, ein verteilter Angriff aber schon.
 	bremseKonto *middleware.Bremse
+	// Adressen, von denen sich jemand schon erfolgreich in ein Konto angemeldet
+	// hat. Für sie gilt die Kontogrenze nicht: so sperrt ein verteilter Angriff
+	// nur Fremde aus, nicht den Besitzer an seinem gewohnten Anschluss.
+	bekannt *middleware.Bekannt
 }
 
 func NewAuthHandler(db *pgxpool.Pool, jwtSecret string, registrierung bool) *AuthHandler {
 	return &AuthHandler{db: db, jwtSecret: jwtSecret, registrierung: registrierung,
 		bremseIP: middleware.NeueBremse(30, 15*time.Minute), bremsePaar: middleware.NeueBremse(10, 15*time.Minute),
-		bremseKonto: middleware.NeueBremse(100, 15*time.Minute)}
+		bremseKonto: middleware.NeueBremse(100, 15*time.Minute), bekannt: middleware.NeueBekannt(30 * 24 * time.Hour)}
 }
 
 func (h *AuthHandler) Register(c *gin.Context) {
@@ -88,7 +92,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	ip := middleware.Netz(c.ClientIP())
 	paar := ip + "|" + email
-	if h.bremseIP.Gesperrt(ip) || h.bremsePaar.Gesperrt(paar) || h.bremseKonto.Gesperrt(email) {
+	if h.bremseIP.Gesperrt(ip) || h.bremsePaar.Gesperrt(paar) || (h.bremseKonto.Gesperrt(email) && !h.bekannt.Ist(paar)) {
 		fehler(c, http.StatusTooManyRequests, "Zu viele Fehlversuche. Bitte versuche es in einer Viertelstunde noch einmal.")
 		return
 	}
@@ -109,6 +113,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 	h.bremsePaar.Erfolg(paar)
+	h.bekannt.Merken(paar)
 	h.antworten(c, http.StatusOK, user)
 }
 

@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+## 2.0.1: 2026-11-29
+
+### Sicherheit
+- Die Grenze je Konto gegen verteiltes Raten gilt nicht für Adressen, von denen sich jemand in den letzten 30 Tagen erfolgreich in dieses Konto angemeldet hat. So kann ein Angreifer den Besitzer nicht an seinem gewohnten Anschluss aussperren.
+
 ## 2.0.0: 2026-11-29
 
 ### Neu

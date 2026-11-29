@@ -28,3 +28,14 @@ func TestBremse(t *testing.T) {
 		t.Fatal("Erfolg vergisst nicht")
 	}
 }
+
+func TestNetz(t *testing.T) {
+	for ein, aus := range map[string]string{
+		"198.51.100.7": "198.51.100.7", "::ffff:198.51.100.7": "198.51.100.7",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64", "2001:db8:1:2:ffff::1": "2001:db8:1:2::/64", "kaputt": "kaputt",
+	} {
+		if got := Netz(ein); got != aus {
+			t.Errorf("%s: %s statt %s", ein, got, aus)
+		}
+	}
+}

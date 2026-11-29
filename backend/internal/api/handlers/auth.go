@@ -27,11 +27,15 @@ type AuthHandler struct {
 	// Konto ließe Fremde das Konto eines anderen aussperren.
 	bremseIP   *middleware.Bremse
 	bremsePaar *middleware.Bremse
+	// Gegen Raten von vielen Adressen aus: je Konto eine hohe Grenze, die ein
+	// einzelner Störer kaum erreicht, ein verteilter Angriff aber schon.
+	bremseKonto *middleware.Bremse
 }
 
 func NewAuthHandler(db *pgxpool.Pool, jwtSecret string, registrierung bool) *AuthHandler {
 	return &AuthHandler{db: db, jwtSecret: jwtSecret, registrierung: registrierung,
-		bremseIP: middleware.NeueBremse(30, 15*time.Minute), bremsePaar: middleware.NeueBremse(10, 15*time.Minute)}
+		bremseIP: middleware.NeueBremse(30, 15*time.Minute), bremsePaar: middleware.NeueBremse(10, 15*time.Minute),
+		bremseKonto: middleware.NeueBremse(100, 15*time.Minute)}
 }
 
 func (h *AuthHandler) Register(c *gin.Context) {
@@ -82,9 +86,9 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(req.Email))
-	ip := c.ClientIP()
+	ip := middleware.Netz(c.ClientIP())
 	paar := ip + "|" + email
-	if h.bremseIP.Gesperrt(ip) || h.bremsePaar.Gesperrt(paar) {
+	if h.bremseIP.Gesperrt(ip) || h.bremsePaar.Gesperrt(paar) || h.bremseKonto.Gesperrt(email) {
 		fehler(c, http.StatusTooManyRequests, "Zu viele Fehlversuche. Bitte versuche es in einer Viertelstunde noch einmal.")
 		return
 	}
@@ -100,6 +104,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	if bcrypt.CompareHashAndPassword(hash, []byte(req.Password)) != nil || err != nil {
 		h.bremseIP.Fehlschlag(ip)
 		h.bremsePaar.Fehlschlag(paar)
+		h.bremseKonto.Fehlschlag(email)
 		fehler(c, http.StatusUnauthorized, "E-Mail-Adresse oder Passwort stimmen nicht.")
 		return
 	}

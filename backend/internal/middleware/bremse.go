@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -64,4 +65,19 @@ func (b *Bremse) Erfolg(schluessel string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	delete(b.eintrag, schluessel)
+}
+
+// Netz fasst eine Adresse für die Bremse zusammen: IPv4 einzeln, IPv6 je /64,
+// weil ein Anschluss dort meist ein ganzes /64 bekommt.
+func Netz(adresse string) string {
+	a, err := netip.ParseAddr(adresse)
+	if err != nil {
+		return adresse
+	}
+	a = a.Unmap()
+	if a.Is4() {
+		return a.String()
+	}
+	p, _ := a.Prefix(64)
+	return p.String()
 }

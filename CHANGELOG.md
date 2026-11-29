@@ -15,7 +15,7 @@
 ### Sicherheit
 - Seiten privater Sammlungen waren für jedes angemeldete Konto lesbar. Jetzt sieht sie nur, wer die Sammlung angelegt hat; Fremde bekommen 404.
 - Ohne `JWT_SECRET` mit mindestens 32 Zeichen (und nicht der Platzhalter) startet das Backend nicht mehr. Kubernetes legt das Secret mit Zufallswerten an.
-- Anmeldung: nach 10 Fehlversuchen für ein Konto von derselben Adresse (oder 30 von einer Adresse insgesamt) 15 Minuten Pause; von anderswo bleibt das Konto erreichbar. Unbekannte E-Mail und falsches Passwort brauchen gleich lang. nginx überschreibt X-Forwarded-For, damit sich die Sperre nicht umgehen lässt.
+- Anmeldung: nach 10 Fehlversuchen für ein Konto von derselben Adresse (oder 30 von einer Adresse insgesamt, IPv6 je /64) 15 Minuten Pause; von anderswo bleibt das Konto erreichbar, bis 100 Fehlversuche aus dem ganzen Netz es ebenfalls bremsen. Unbekannte E-Mail und falsches Passwort brauchen gleich lang. nginx überschreibt X-Forwarded-For, damit sich die Sperre nicht umgehen lässt.
 - E-Mail-Adressen sind ohne Rücksicht auf Groß- und Kleinschreibung eindeutig.
 - Passwörter mindestens 10 Zeichen. Bildadressen nur als Upload oder https. Bilder werden am Inhalt erkannt.
 - Strenge Content-Security-Policy und Sicherheitskopfzeilen in nginx und API, Backend läuft nicht mehr als root, Postgres ist in Docker Compose nicht mehr von außen erreichbar.

@@ -91,6 +91,13 @@ func TestAblauf(t *testing.T) {
 	if code := anmelden("198.51.100.8", "ein-langes-passwort"); code != 200 {
 		t.Fatalf("Tom von anderer Adresse ausgesperrt: %d", code)
 	}
+	// Verteilt geraten: nach 100 Fehlversuchen von vielen Adressen ist das Konto zu.
+	for i := 0; i < 100; i++ {
+		anmelden("192.0.2."+strconv.Itoa(i%250+1), "falsch")
+	}
+	if code := anmelden("203.0.113.5", "ein-langes-passwort"); code != 429 {
+		t.Fatalf("verteiltes Raten nicht gebremst: %d", code)
+	}
 
 	code, s, _ := los("POST", "/api/scrapbooks", lena, map[string]any{"title": "Privat", "cover_color": "#2ea043"})
 	if code != 201 || s["can_edit"] != true || s["owner"] != "lena" {

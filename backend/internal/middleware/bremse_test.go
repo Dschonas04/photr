@@ -65,3 +65,16 @@ func TestBekannt(t *testing.T) {
 		t.Fatalf("aufräumen: Zähler %d, Konten %d", b.anzahl, len(b.konten))
 	}
 }
+
+func TestBekanntVollVerdraengt(t *testing.T) {
+	b := NeueBekannt(time.Hour)
+	jetzt := time.Unix(1000, 0)
+	b.jetzt = func() time.Time { return jetzt }
+	b.anzahl = bekanntMax - 1
+	b.Merken("alt", "a")
+	jetzt = jetzt.Add(time.Second)
+	b.Merken("neu", "b")
+	if !b.Ist("neu", "b") || b.Ist("alt", "a") {
+		t.Fatal("volle Liste nimmt Neues nicht auf oder verdrängt das Falsche")
+	}
+}

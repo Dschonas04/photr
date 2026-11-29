@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+## 2.0.3: 2026-11-29
+
+### Sicherheit
+- Ist die Liste bekannter Adressen voll, verdrängt ein neuer Eintrag den ältesten, statt abgelehnt zu werden. Wer die Liste füllt, kann echte Besitzer so nicht daran hindern, als bekannt zu gelten.
+
 ## 2.0.2: 2026-11-29
 
 ### Sicherheit

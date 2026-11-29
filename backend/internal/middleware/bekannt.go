@@ -58,7 +58,7 @@ func (b *Bekannt) Merken(konto, adresse string) {
 	}
 	if _, da := adressen[adresse]; !da {
 		if b.anzahl >= bekanntMax {
-			return
+			b.aeltestenVerdraengen()
 		}
 		if len(adressen) >= bekanntJeKonto {
 			// Die älteste Adresse dieses Kontos weicht.
@@ -75,6 +75,29 @@ func (b *Bekannt) Merken(konto, adresse string) {
 		b.anzahl++
 	}
 	adressen[adresse] = now.Add(b.dauer)
+}
+
+// aeltestenVerdraengen wirft bei voller Liste den ältesten Eintrag hinaus,
+// statt neue abzulehnen: sonst könnte, wer die Liste füllt, echte Besitzer
+// daran hindern, als bekannt zu gelten.
+func (b *Bekannt) aeltestenVerdraengen() {
+	var konto, adresse string
+	var bis time.Time
+	for k, adressen := range b.konten {
+		for a, t := range adressen {
+			if konto == "" || t.Before(bis) {
+				konto, adresse, bis = k, a, t
+			}
+		}
+	}
+	if konto == "" {
+		return
+	}
+	delete(b.konten[konto], adresse)
+	if len(b.konten[konto]) == 0 {
+		delete(b.konten, konto)
+	}
+	b.anzahl--
 }
 
 func (b *Bekannt) Ist(konto, adresse string) bool {

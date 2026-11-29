@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"sort"
 	"sync"
 	"time"
 )
@@ -51,15 +52,16 @@ func (b *Bekannt) Merken(konto, adresse string) {
 	defer b.mu.Unlock()
 	now := b.jetzt()
 	b.aufraeumen(now)
+	if _, da := b.konten[konto][adresse]; !da && b.anzahl >= bekanntMax {
+		b.aeltesteVerdraengen()
+	}
+	// Erst nach dem Verdrängen holen: es kann die Liste dieses Kontos entfernt haben.
 	adressen := b.konten[konto]
 	if adressen == nil {
 		adressen = map[string]time.Time{}
 		b.konten[konto] = adressen
 	}
 	if _, da := adressen[adresse]; !da {
-		if b.anzahl >= bekanntMax {
-			b.aeltestenVerdraengen()
-		}
 		if len(adressen) >= bekanntJeKonto {
 			// Die älteste Adresse dieses Kontos weicht.
 			var alt string
@@ -77,27 +79,30 @@ func (b *Bekannt) Merken(konto, adresse string) {
 	adressen[adresse] = now.Add(b.dauer)
 }
 
-// aeltestenVerdraengen wirft bei voller Liste den ältesten Eintrag hinaus,
-// statt neue abzulehnen: sonst könnte, wer die Liste füllt, echte Besitzer
-// daran hindern, als bekannt zu gelten.
-func (b *Bekannt) aeltestenVerdraengen() {
-	var konto, adresse string
-	var bis time.Time
+// aeltesteVerdraengen wirft bei voller Liste das älteste Hundertstel hinaus,
+// statt neue Einträge abzulehnen. Abgelaufene gehen dabei zuerst, weil sie die
+// ältesten Zeitpunkte haben. Ein Durchlauf schafft Platz für viele Anmeldungen,
+// die Arbeit verteilt sich also.
+func (b *Bekannt) aeltesteVerdraengen() {
+	type eintrag struct {
+		konto, adresse string
+		bis            time.Time
+	}
+	alle := make([]eintrag, 0, b.anzahl)
 	for k, adressen := range b.konten {
 		for a, t := range adressen {
-			if konto == "" || t.Before(bis) {
-				konto, adresse, bis = k, a, t
-			}
+			alle = append(alle, eintrag{k, a, t})
 		}
 	}
-	if konto == "" {
-		return
+	sort.Slice(alle, func(i, j int) bool { return alle[i].bis.Before(alle[j].bis) })
+	weg := len(alle)/100 + 1
+	for _, e := range alle[:min(weg, len(alle))] {
+		delete(b.konten[e.konto], e.adresse)
+		if len(b.konten[e.konto]) == 0 {
+			delete(b.konten, e.konto)
+		}
+		b.anzahl--
 	}
-	delete(b.konten[konto], adresse)
-	if len(b.konten[konto]) == 0 {
-		delete(b.konten, konto)
-	}
-	b.anzahl--
 }
 
 func (b *Bekannt) Ist(konto, adresse string) bool {

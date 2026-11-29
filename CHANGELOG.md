@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+## 2.0.4: 2026-11-29
+
+### Behoben
+- Verdrängte die volle Liste bekannter Adressen den einzigen Eintrag des Kontos, das sich gerade anmeldet, ging dessen neue Adresse verloren.
+- Bei voller Liste geht das älteste Hundertstel auf einmal, statt bei jeder Anmeldung die ganze Liste zu durchsuchen.
+
 ## 2.0.3: 2026-11-29
 
 ### Sicherheit

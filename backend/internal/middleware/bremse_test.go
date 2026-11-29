@@ -78,3 +78,18 @@ func TestBekanntVollVerdraengt(t *testing.T) {
 		t.Fatal("volle Liste nimmt Neues nicht auf oder verdrängt das Falsche")
 	}
 }
+
+// Verdrängt die volle Liste den einzigen Eintrag des Kontos, das gerade
+// angemeldet wird, darf die neue Adresse trotzdem nicht verloren gehen.
+func TestBekanntVollGleichesKonto(t *testing.T) {
+	b := NeueBekannt(time.Hour)
+	jetzt := time.Unix(1000, 0)
+	b.jetzt = func() time.Time { return jetzt }
+	b.anzahl = bekanntMax - 1
+	b.Merken("tom", "a")
+	jetzt = jetzt.Add(time.Second)
+	b.Merken("tom", "b")
+	if !b.Ist("tom", "b") {
+		t.Fatal("neue Adresse verloren")
+	}
+}

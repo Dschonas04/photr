@@ -1,112 +1,135 @@
 package handlers
 
 import (
-	"context"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/Dschonas04/photr/backend/internal/middleware"
 	"github.com/Dschonas04/photr/backend/internal/models"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
 
+// Ein gültiger Hash, damit eine unbekannte E-Mail genauso lange braucht wie
+// ein falsches Passwort.
+var blindHash, _ = bcrypt.GenerateFromPassword([]byte("photr-blind-vergleich"), bcrypt.DefaultCost)
+
 type AuthHandler struct {
-	db        *pgxpool.Pool
-	jwtSecret string
+	db            *pgxpool.Pool
+	jwtSecret     string
+	registrierung bool
+	bremse        *middleware.Bremse
 }
 
-func NewAuthHandler(db *pgxpool.Pool, jwtSecret string) *AuthHandler {
-	return &AuthHandler{db: db, jwtSecret: jwtSecret}
+func NewAuthHandler(db *pgxpool.Pool, jwtSecret string, registrierung bool) *AuthHandler {
+	return &AuthHandler{db: db, jwtSecret: jwtSecret, registrierung: registrierung, bremse: middleware.NeueBremse(10, 15*time.Minute)}
 }
 
 func (h *AuthHandler) Register(c *gin.Context) {
-	var req models.RegisterRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if !h.registrierung {
+		fehler(c, http.StatusForbidden, "Neue Konten legt hier nur die Verwaltung an.")
 		return
 	}
+	var req models.RegisterRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		eingabeFehler(c, err)
+		return
+	}
+	req.Username = strings.TrimSpace(req.Username)
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not hash password"})
+		fehler(c, http.StatusInternalServerError, "Das Passwort ließ sich nicht verarbeiten.")
 		return
 	}
 
 	var user models.User
-	err = h.db.QueryRow(
-		context.Background(),
+	err = h.db.QueryRow(c.Request.Context(),
 		`INSERT INTO users (username, email, password) VALUES ($1, $2, $3)
 		 RETURNING id, username, email, created_at`,
 		req.Username, req.Email, string(hash),
 	).Scan(&user.ID, &user.Username, &user.Email, &user.CreatedAt)
 	if err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": "username or email already exists"})
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23505" {
+			if strings.Contains(pg.ConstraintName, "username") {
+				fehler(c, http.StatusConflict, "Dieser Benutzername ist schon vergeben.")
+			} else {
+				fehler(c, http.StatusConflict, "Mit dieser E-Mail-Adresse gibt es schon ein Konto.")
+			}
+			return
+		}
+		fehler(c, http.StatusInternalServerError, "Das Konto ließ sich nicht anlegen.")
 		return
 	}
-
-	token, err := h.generateToken(user.ID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not generate token"})
-		return
-	}
-
-	c.JSON(http.StatusCreated, models.AuthResponse{Token: token, User: user})
+	h.antworten(c, http.StatusCreated, user)
 }
 
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req models.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		eingabeFehler(c, err)
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	ip := "ip:" + c.ClientIP()
+	konto := "konto:" + email
+	if h.bremse.Gesperrt(ip) || h.bremse.Gesperrt(konto) {
+		fehler(c, http.StatusTooManyRequests, "Zu viele Fehlversuche. Bitte versuche es in einer Viertelstunde noch einmal.")
 		return
 	}
 
 	var user models.User
-	err := h.db.QueryRow(
-		context.Background(),
-		`SELECT id, username, email, password, created_at FROM users WHERE email = $1`,
-		req.Email,
+	err := h.db.QueryRow(c.Request.Context(),
+		`SELECT id, username, email, password, created_at FROM users WHERE lower(email) = $1`, email,
 	).Scan(&user.ID, &user.Username, &user.Email, &user.Password, &user.CreatedAt)
-	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+	hash := blindHash
+	if err == nil {
+		hash = []byte(user.Password)
+	}
+	if bcrypt.CompareHashAndPassword(hash, []byte(req.Password)) != nil || err != nil {
+		h.bremse.Fehlschlag(ip)
+		h.bremse.Fehlschlag(konto)
+		fehler(c, http.StatusUnauthorized, "E-Mail-Adresse oder Passwort stimmen nicht.")
 		return
 	}
-
-	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
-		return
-	}
-
-	token, err := h.generateToken(user.ID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not generate token"})
-		return
-	}
-
-	c.JSON(http.StatusOK, models.AuthResponse{Token: token, User: user})
+	h.bremse.Erfolg(konto)
+	h.antworten(c, http.StatusOK, user)
 }
 
 func (h *AuthHandler) Me(c *gin.Context) {
-	userID := c.GetInt("user_id")
 	var user models.User
-	err := h.db.QueryRow(
-		context.Background(),
-		`SELECT id, username, email, created_at FROM users WHERE id = $1`,
-		userID,
+	err := h.db.QueryRow(c.Request.Context(),
+		`SELECT id, username, email, created_at FROM users WHERE id = $1`, c.GetInt("user_id"),
 	).Scan(&user.ID, &user.Username, &user.Email, &user.CreatedAt)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		fehler(c, http.StatusUnauthorized, "Dieses Konto gibt es nicht mehr.")
 		return
 	}
 	c.JSON(http.StatusOK, user)
 }
 
-func (h *AuthHandler) generateToken(userID int) (string, error) {
+// Status sagt der Oberfläche, ob sie „Registrieren“ anbieten soll.
+func (h *AuthHandler) Status(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"registrierung": h.registrierung})
+}
+
+func (h *AuthHandler) antworten(c *gin.Context, code int, user models.User) {
 	claims := jwt.MapClaims{
-		"user_id": userID,
-		"exp":     time.Now().Add(72 * time.Hour).Unix(),
+		"user_id": user.ID,
+		"iat":     time.Now().Unix(),
+		"exp":     time.Now().Add(7 * 24 * time.Hour).Unix(),
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString([]byte(h.jwtSecret))
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(h.jwtSecret))
+	if err != nil {
+		fehler(c, http.StatusInternalServerError, "Die Anmeldung ließ sich nicht ausstellen.")
+		return
+	}
+	c.JSON(code, models.AuthResponse{Token: token, User: user})
 }

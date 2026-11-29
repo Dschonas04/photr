@@ -45,7 +45,7 @@ deploy-ingress: ## Deploy nginx ingress controller into Kind cluster
 
 deploy-k8s: ## Apply all Kubernetes manifests
 	kubectl apply -f k8s/namespace.yaml
-	kubectl apply -f k8s/secrets.yaml
+	sh k8s/geheimnisse.sh
 	kubectl apply -f k8s/configmap.yaml
 	kubectl apply -f k8s/postgres/pvc.yaml
 	kubectl apply -f k8s/postgres/deployment.yaml

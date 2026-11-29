@@ -41,7 +41,7 @@ kubectl wait --namespace ingress-nginx \
 
 echo "🚀 Deploying Photr to Kubernetes..."
 kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/secrets.yaml
+sh k8s/geheimnisse.sh
 kubectl apply -f k8s/configmap.yaml
 kubectl apply -f k8s/postgres/pvc.yaml
 kubectl apply -f k8s/postgres/deployment.yaml

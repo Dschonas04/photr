@@ -8,17 +8,26 @@
 
 <img src="docs/logo.svg" alt="" width="96" align="right">
 
-Bilder teilen: Sammlungen anlegen, gestalten und mit anderen teilen.
+Bilder teilen: Sammlungen anlegen, mit Fotos und Text füllen und öffentlich oder privat halten.
 
-![Photr in zwanzig Sekunden: öffentliche Sammlungen auf der Startseite, eine Sammlung mit Fotos und Text, die eigene Übersicht](docs/bilder/rundgang.gif)
+![Entdecken: öffentliche Sammlungen mit Titelbild, Seitenzahl und wer sie angelegt hat](docs/bilder/start.png)
 
-*Zwanzig Sekunden: eine öffentliche Sammlung öffnen, durch die Seiten
-blättern, zurück in die eigene Übersicht und die nächste Sammlung ansehen.*
+| Eine Sammlung | Meine Sammlungen |
+| --- | --- |
+| ![Sammlung mit Fotos, Text und Werkzeugen zum Bearbeiten und Sortieren](docs/bilder/sammlung.png) | ![Eigene Sammlungen, privat und öffentlich](docs/bilder/uebersicht.png) |
+| **Dunkler Grundton** | **Am Telefon** |
+| ![Dieselbe Sammlung im dunklen Grundton](docs/bilder/dunkel.png) | <img src="docs/bilder/handy.png" width="260" alt="Sammlung auf dem Telefon"> |
 
-| Startseite | Eine Sammlung | Meine Sammlungen |
-| --- | --- | --- |
-| ![Startseite mit öffentlichen Sammlungen als farbige Karten](docs/bilder/start.png) | ![Seite einer Sammlung mit Titel, Text und Foto](docs/bilder/sammlung.png) | ![Übersicht der eigenen Sammlungen](docs/bilder/uebersicht.png) |
-| Öffentliche Sammlungen sieht jeder. | Jede Seite mit Titel, Text und Bild. | Eigene Sammlungen anlegen, öffentlich oder privat. |
+## Was Photr kann
+
+- **Sammlungen** mit Titel, Beschreibung und Farbe, privat oder öffentlich. Das erste Bild wird zum Titelbild.
+- **Seiten** mit Bild, Titel und Text. Bilder per Auswählen, Hineinziehen oder Einfügen hochladen (JPEG, PNG, GIF, WebP bis 15 MB) oder als https-Adresse angeben.
+- **Bearbeiten und sortieren:** Sammlungen und Seiten ändern, Seiten nach oben und unten schieben.
+- **Großansicht** mit Blättern per Pfeiltasten.
+- **Teilen:** öffentliche Sammlungen lassen sich ohne Anmeldung ansehen, der Link ist mit einem Klick kopiert. Private sieht nur, wer sie angelegt hat.
+- **Aussehen wie Nexora:** Seitenleiste (einklappen mit Strg+\\, Breite ziehen), Grundton grau, weiß oder dunkel und Akzentfarbe im Kontomenü, für Telefon und Desktop.
+
+**Sicherheit:** Passwörter mit bcrypt, mindestens 10 Zeichen; nach 10 Fehlversuchen je Adresse oder Konto 15 Minuten Pause. Ohne `JWT_SECRET` mit mindestens 32 Zeichen startet das Backend nicht. Bilder werden am Inhalt geprüft, nicht am Dateinamen, und mit eigener Content-Security-Policy ausgeliefert. Die Weboberfläche läuft mit strenger CSP ohne Inline-Skripte.
 
 ## Technologie-Stack
 
@@ -111,9 +120,8 @@ make port-forward       # Port-Forwarding starten
 ### Option 3: Lokale Entwicklung (Docker Compose)
 
 ```bash
-make docker-up
-# → Frontend: http://localhost:3000
-# → Backend:  http://localhost:8080
+JWT_SECRET=$(openssl rand -hex 32) make docker-up
+# → http://localhost:3000 (die API liegt unter /api)
 
 make docker-down   # Beenden
 ```
@@ -151,35 +159,52 @@ Internet
 
 ## API-Übersicht
 
-| Methode | Endpunkt                          | Beschreibung                  | Auth |
-|---------|-----------------------------------|-------------------------------|------|
-| GET     | `/health`                         | Health Check                  |: |
-| POST    | `/api/auth/register`              | Registrierung                 |: |
-| POST    | `/api/auth/login`                 | Anmeldung                     |: |
-| GET     | `/api/auth/me`                    | Aktueller Benutzer            | ✓    |
-| GET     | `/api/public/scrapbooks`          | Öffentliche Sammlungen        |: |
-| GET     | `/api/scrapbooks`                 | Eigene Sammlungen             | ✓    |
-| POST    | `/api/scrapbooks`                 | Sammlung anlegen              | ✓    |
-| GET     | `/api/scrapbooks/:id`             | Sammlung abrufen              | ✓    |
-| DELETE  | `/api/scrapbooks/:id`             | Sammlung löschen              | ✓    |
-| GET     | `/api/scrapbooks/:id/pages`       | Seiten einer Sammlung         | ✓    |
-| POST    | `/api/scrapbooks/:id/pages`       | Seite hinzufügen              | ✓    |
-| DELETE  | `/api/scrapbooks/:id/pages/:pid`  | Seite löschen                 | ✓    |
+Anmeldung per `Authorization: Bearer <token>` aus Login oder Registrierung (7 Tage gültig). „Gast“ heißt: geht ohne Anmeldung, solange die Sammlung öffentlich ist.
+
+| Methode | Endpunkt                            | Beschreibung                         | Anmeldung |
+|---------|-------------------------------------|--------------------------------------|-----------|
+| GET     | `/health`                           | Lebenszeichen                        | nein      |
+| GET     | `/api/auth/status`                  | Ob Registrierung offen ist           | nein      |
+| POST    | `/api/auth/register`                | Konto anlegen                        | nein      |
+| POST    | `/api/auth/login`                   | Anmelden                             | nein      |
+| GET     | `/api/auth/me`                      | Eigenes Konto                        | ja        |
+| GET     | `/api/public/scrapbooks`            | Öffentliche Sammlungen               | nein      |
+| GET     | `/api/scrapbooks`                   | Eigene Sammlungen                    | ja        |
+| POST    | `/api/scrapbooks`                   | Sammlung anlegen                     | ja        |
+| GET     | `/api/scrapbooks/:id`               | Sammlung                             | Gast      |
+| PUT     | `/api/scrapbooks/:id`               | Sammlung ändern                      | Besitzer  |
+| DELETE  | `/api/scrapbooks/:id`               | Sammlung löschen                     | Besitzer  |
+| GET     | `/api/scrapbooks/:id/pages`         | Seiten                               | Gast      |
+| POST    | `/api/scrapbooks/:id/pages`         | Seite anlegen                        | Besitzer  |
+| PUT     | `/api/scrapbooks/:id/pages/:pid`    | Seite ändern                         | Besitzer  |
+| DELETE  | `/api/scrapbooks/:id/pages/:pid`    | Seite löschen                        | Besitzer  |
+| PUT     | `/api/scrapbooks/:id/order`         | Reihenfolge `{"ids":[…]}`            | Besitzer  |
+| POST    | `/api/bilder`                       | Bild hochladen (Feld `datei`)        | ja        |
+| GET     | `/api/bilder/:name`                 | Bild abrufen                         | nein      |
+
+Fehler kommen als `{"error": "…"}` mit einer Meldung, die sich so anzeigen lässt.
+Private Sammlungen beantworten Fremde mit 404, nicht 403: so verrät die API nicht,
+welche es gibt.
 
 ## Umgebungsvariablen (Backend)
 
-| Variable      | Standard                    | Beschreibung        |
-|---------------|-----------------------------|---------------------|
-| `DB_HOST`     | `localhost`                 | PostgreSQL-Host     |
-| `DB_PORT`     | `5432`                      | PostgreSQL-Port     |
-| `DB_USER`     | `photr`                     | Datenbankbenutzer   |
-| `DB_PASSWORD` | `photr`                     | Datenbankpasswort   |
-| `DB_NAME`     | `photr`                     | Datenbankname       |
-| `JWT_SECRET`  | `change-me-in-production`   | JWT-Signaturschlüssel|
-| `SERVER_PORT` | `8080`                      | API-Port            |
+| Variable              | Standard    | Beschreibung                                     |
+|-----------------------|-------------|--------------------------------------------------|
+| `JWT_SECRET`          | (Pflicht)   | mindestens 32 zufällige Zeichen                  |
+| `DB_HOST`             | `localhost` | PostgreSQL-Host                                  |
+| `DB_PORT`             | `5432`      | PostgreSQL-Port                                  |
+| `DB_USER`             | `photr`     | Datenbankbenutzer                                |
+| `DB_PASSWORD`         | `photr`     | Datenbankpasswort                                |
+| `DB_NAME`             | `photr`     | Datenbankname                                    |
+| `SERVER_PORT`         | `8080`      | API-Port                                         |
+| `PHOTR_REGISTRIERUNG` | `an`        | `aus`: keine neuen Konten über die Oberfläche    |
+| `PHOTR_MAX_BILD_MB`   | `15`        | größtes Bild in MB (1 bis 100)                   |
 
-Für den Betrieb `JWT_SECRET` und `DB_PASSWORD` unbedingt setzen, in Kubernetes
-über `k8s/secrets.yaml` (Platzhalter ersetzen).
+Hochgeladene Bilder liegen in der Datenbank (Tabelle `bilder`): eine Sicherung
+der Datenbank ist eine Sicherung von allem, und mehrere Backends teilen sich die
+Bilder. Bilder, die seit einem Tag an keiner Seite mehr hängen, löscht das
+Backend stündlich. Für Kubernetes `JWT_SECRET` und `DB_PASSWORD` in
+`k8s/secrets.yaml` ersetzen.
 
 ## Mitmachen
 
@@ -187,6 +212,8 @@ Für den Betrieb `JWT_SECRET` und `DB_PASSWORD` unbedingt setzen, in Kubernetes
 
 ```bash
 cd backend && gofmt -l . && go vet ./... && go test ./...
+# mit Datenbank, der ganze Ablauf von Registrierung bis Löschen:
+PHOTR_TEST_DSN=postgres://… go test -run TestAblauf ./internal/api/
 cd frontend && npm ci && npm run build
 ```
 

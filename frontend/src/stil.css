@@ -226,32 +226,100 @@ dl.eigenschaften dd { margin: 0; overflow-wrap: anywhere; }
 }
 
 /* Photr */
-.mitte { min-height: 70vh; display: grid; place-items: center; }
-.anmeldekarte { width: 100%; max-width: 400px; }
-.anmeldekarte h1 { text-align: center; }
-.anmeldekarte .unten { text-align: center; margin-top: 14px; font-size: 14px; }
-.breit-knopf { width: 100%; margin-top: 16px; }
-.sammlungen { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+.unterzeile { margin: -8px 0 20px; }
+.mitte { min-height: 80vh; display: grid; place-items: center; padding: 24px 16px; }
+.anmeldekarte { width: 100%; max-width: 400px; padding: 28px; }
+.anmeldekarte h1 { font-size: 22px; margin-bottom: 14px; }
+.anmeldemarke { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--muted); margin-bottom: 14px; }
+.anmeldemarke img { border-radius: 5px; }
+.anmeldekarte .unten { text-align: center; margin: 16px 0 0; font-size: 14px; }
+.breit-knopf { width: 100%; margin-top: 18px; }
+.knopfreihe { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.knopfreihe.rechts { justify-content: flex-end; }
+.gefahr-voll { background: var(--schlecht); border-color: var(--schlecht); color: #fff; }
+.gefahr-voll:hover { background: var(--schlecht); filter: brightness(1.08); }
+.textknopf { border: none; background: none; padding: 0; min-height: 0; margin-top: 8px; color: var(--akzent-lesbar); font-size: 13px; font-weight: 400; }
+.textknopf:hover { background: none; text-decoration: underline; }
+.feldfehler { color: var(--schlecht); font-size: 13px; margin-top: 6px; }
+
+/* Sammlungen als Karten mit Titelbild */
+.sammlungen { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
 .sammlung {
-  position: relative; display: flex; flex-direction: column; gap: 4px; color: var(--text);
+  display: flex; flex-direction: column; color: var(--text); min-height: 230px;
   background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--radius); overflow: hidden;
+  transition: border-color .12s, transform .12s;
 }
-.sammlung:hover { border-color: var(--rand2); text-decoration: none; background: var(--flaeche2); }
-.sammlung .band { height: 56px; }
-.sammlung .text { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 4px; }
+.sammlung:hover { border-color: var(--rand2); text-decoration: none; transform: translateY(-1px); }
+.sammlung .titelbild { aspect-ratio: 16 / 9; position: relative; overflow: hidden; }
+.sammlung .titelbild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sammlung .text { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .sammlung strong { font-size: 15px; }
-.sammlung p { margin: 0; color: var(--muted); font-size: 14px; }
-.sammlung .loeschen { position: absolute; top: 8px; right: 8px; background: var(--flaeche); }
+.sammlung p { margin: 0; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sammlung .zeile { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sammlung .zeile .pille { margin-left: auto; }
+.platzhalter { background: linear-gradient(90deg, var(--flaeche) 0%, var(--hover) 50%, var(--flaeche) 100%); background-size: 200% 100%; animation: schimmer 1.4s infinite; border-color: var(--rand); }
+.platzhalter.titel { height: 34px; width: 50%; border-radius: var(--radius2); margin: 30px 0 16px; }
+.platzhalter.block { height: 260px; border-radius: var(--radius); }
+@keyframes schimmer { to { background-position: -200% 0; } }
+
+/* Formularteile */
 .farben { display: flex; gap: 8px; flex-wrap: wrap; }
 .farben button { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
 .farben button.aktiv { border-color: var(--text); box-shadow: inset 0 0 0 2px var(--flaeche); }
-.haken { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; color: var(--text); }
+.haken { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 .haken input { margin: 0; }
 .haken label { margin: 0; font-size: 14px; color: var(--text); font-weight: 400; }
-.titelband { height: 8px; border-radius: 99px; margin-bottom: 14px; width: 64px; }
-.seite { margin-bottom: 12px; position: relative; }
-.seite h2 { margin: 0 0 6px; padding-right: 90px; }
-.seite p { margin: 0; white-space: pre-wrap; }
-.seite img { max-width: 100%; border-radius: var(--radius2); margin-top: 10px; display: block; }
-.seite .loeschen { position: absolute; top: 14px; right: 14px; }
+.bildfeld {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 130px; padding: 18px;
+  border: 1.5px dashed var(--rand2); border-radius: var(--radius); color: var(--text); text-align: center; cursor: pointer; font-size: 14px;
+}
+.bildfeld:hover, .bildfeld.ueber, .bildfeld:focus-visible { border-color: var(--akzent); background: color-mix(in srgb, var(--akzent) 6%, transparent); }
+.bildfeld.voll { cursor: default; border-style: solid; padding: 8px; align-items: stretch; }
+.bildfeld.voll:hover { background: none; border-color: var(--rand2); }
+.bildfeld.voll img { max-height: 260px; width: 100%; object-fit: contain; border-radius: var(--radius2); background: var(--flaeche2); }
+.bildfeld.voll .knopfreihe { margin-top: 8px; }
+
+/* Eine Sammlung */
 main.schmal { max-width: 860px; }
+.titelband { height: 6px; border-radius: 99px; margin-bottom: 18px; width: 56px; }
+.metazeile { margin: -8px 0 12px; font-size: 14px; }
+.beschreibung { white-space: pre-wrap; margin: 0 0 22px; }
+.seite { margin-bottom: 14px; padding: 0; overflow: hidden; }
+.seite > .seitenformular { padding: 18px; }
+.bildknopf:focus-visible { outline-offset: -3px; }
+.bildknopf { display: block; width: 100%; padding: 0; border: none; border-radius: 0; background: var(--flaeche2); min-height: 0; cursor: zoom-in; }
+.bildknopf:hover { background: var(--flaeche2); }
+.bildknopf img { display: block; width: 100%; max-height: 560px; object-fit: contain; }
+.seitenkopf { display: flex; align-items: center; gap: 10px; padding: 14px 18px 0; flex-wrap: wrap; }
+.seitenkopf h2 { margin: 0 auto 0 0; font-size: 17px; }
+.seitenwerkzeug { display: flex; gap: 4px; flex-wrap: wrap; }
+.seitentext { margin: 8px 18px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.seite > :last-child { margin-bottom: 16px; }
+
+/* Fenster, Meldungen, Großansicht */
+.schleier { position: fixed; inset: 0; z-index: 60; background: rgba(15, 15, 15, .4); display: flex; align-items: flex-start; justify-content: center; padding: 8vh 16px; overflow-y: auto; }
+.fenster { width: 100%; max-width: 560px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+.fenster.schmal { max-width: 420px; }
+.fensterkopf { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.fensterkopf h2 { margin: 0; }
+.meldungen { position: fixed; right: 16px; bottom: 16px; z-index: 70; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.meldung { padding: 10px 14px; border-radius: var(--radius2); background: var(--text); color: var(--bg); font-size: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, .2); animation: herein .18s ease-out; }
+.meldung.fehler { background: var(--schlecht); color: #fff; border: none; margin: 0; }
+@keyframes herein { from { opacity: 0; transform: translateY(6px); } }
+.lichtbild { position: fixed; inset: 0; z-index: 80; background: rgba(10, 10, 10, .92); display: grid; place-items: center; padding: 24px 64px; }
+.lichtbild figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 100%; }
+.lichtbild img { max-width: 100%; max-height: calc(100vh - 110px); object-fit: contain; border-radius: 4px; }
+.lichtbild figcaption { color: #e6e5e2; font-size: 14px; display: flex; gap: 14px; }
+.lichtbild figcaption span { color: #9a9892; }
+.lichtbild button { position: absolute; border: none; background: rgba(255, 255, 255, .08); color: #fff; min-height: 0; border-radius: 50%; width: 44px; height: 44px; font-size: 24px; padding: 0; }
+.lichtbild button:hover { background: rgba(255, 255, 255, .18); }
+.lichtbild .links { left: 12px; top: 50%; }
+.lichtbild .rechts { right: 12px; top: 50%; }
+.lichtbild .schliessen { right: 12px; top: 12px; font-size: 16px; }
+@media (max-width: 700px) {
+  .lichtbild { padding: 16px; }
+  .lichtbild .links, .lichtbild .rechts { top: auto; bottom: 12px; }
+  .seitenkopf { padding: 12px 14px 0; }
+  .seitentext { margin: 8px 14px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .platzhalter, .meldung, .sammlung { animation: none; transition: none; } }

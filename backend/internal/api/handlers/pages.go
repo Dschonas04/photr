@@ -1,12 +1,13 @@
 package handlers
 
 import (
-	"context"
+	"errors"
 	"net/http"
-	"strconv"
+	"strings"
 
 	"github.com/Dschonas04/photr/backend/internal/models"
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -18,118 +19,196 @@ func NewPageHandler(db *pgxpool.Pool) *PageHandler {
 	return &PageHandler{db: db}
 }
 
+const seitenSpalten = `id, scrapbook_id, title, COALESCE(content, ''), COALESCE(image_url, ''), page_order, created_at, updated_at`
+
+func scanSeite(row pgx.Row) (models.Page, error) {
+	var p models.Page
+	err := row.Scan(&p.ID, &p.ScrapbookID, &p.Title, &p.Content, &p.ImageURL, &p.PageOrder, &p.CreatedAt, &p.UpdatedAt)
+	return p, err
+}
+
 func (h *PageHandler) List(c *gin.Context) {
-	scrapbookID, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid scrapbook id"})
+	id, ok := idParam(c, "id")
+	if !ok {
 		return
 	}
-
-	rows, err := h.db.Query(
-		context.Background(),
-		`SELECT id, scrapbook_id, title, content, image_url, page_order, created_at, updated_at
-		 FROM pages WHERE scrapbook_id = $1 ORDER BY page_order ASC`,
-		scrapbookID,
-	)
+	if err := sammlungZugriff(c.Request.Context(), h.db, id, c.GetInt("user_id"), false); err != nil {
+		zugriffsFehler(c, err)
+		return
+	}
+	rows, err := h.db.Query(c.Request.Context(),
+		`SELECT `+seitenSpalten+` FROM pages WHERE scrapbook_id = $1 ORDER BY page_order, id`, id)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not fetch pages"})
+		fehler(c, http.StatusInternalServerError, "Die Seiten ließen sich nicht laden.")
 		return
 	}
 	defer rows.Close()
-
-	var pages []models.Page
+	seiten := []models.Page{}
 	for rows.Next() {
-		var p models.Page
-		if err := rows.Scan(&p.ID, &p.ScrapbookID, &p.Title, &p.Content, &p.ImageURL, &p.PageOrder, &p.CreatedAt, &p.UpdatedAt); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not scan row"})
+		p, err := scanSeite(rows)
+		if err != nil {
+			fehler(c, http.StatusInternalServerError, "Die Seiten ließen sich nicht laden.")
 			return
 		}
-		pages = append(pages, p)
+		seiten = append(seiten, p)
 	}
-	if pages == nil {
-		pages = []models.Page{}
+	c.JSON(http.StatusOK, seiten)
+}
+
+func pruefeSeite(c *gin.Context) (models.PageRequest, bool) {
+	var req models.PageRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		eingabeFehler(c, err)
+		return req, false
 	}
-	c.JSON(http.StatusOK, pages)
+	req.Title = strings.TrimSpace(req.Title)
+	req.ImageURL = strings.TrimSpace(req.ImageURL)
+	if req.Title == "" {
+		fehler(c, http.StatusBadRequest, "Bitte gib der Seite einen Titel.")
+		return req, false
+	}
+	if !gueltigeBildAdresse(req.ImageURL) {
+		fehler(c, http.StatusBadRequest, "Bilder gehen nur als Upload oder als https-Adresse.")
+		return req, false
+	}
+	return req, true
+}
+
+// beruehren setzt den Änderungszeitpunkt der Sammlung, damit sie in den Listen
+// nach oben rückt.
+func (h *PageHandler) beruehren(c *gin.Context, id int) {
+	_, _ = h.db.Exec(c.Request.Context(), `UPDATE scrapbooks SET updated_at = NOW() WHERE id = $1`, id)
 }
 
 func (h *PageHandler) Create(c *gin.Context) {
-	scrapbookID, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid scrapbook id"})
+	id, ok := idParam(c, "id")
+	if !ok {
 		return
 	}
-
-	userID := c.GetInt("user_id")
-	var ownerID int
-	err = h.db.QueryRow(
-		context.Background(),
-		`SELECT user_id FROM scrapbooks WHERE id = $1`,
-		scrapbookID,
-	).Scan(&ownerID)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "scrapbook not found"})
+	if err := sammlungZugriff(c.Request.Context(), h.db, id, c.GetInt("user_id"), true); err != nil {
+		zugriffsFehler(c, err)
 		return
 	}
-	if ownerID != userID {
-		c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
+	req, ok := pruefeSeite(c)
+	if !ok {
 		return
 	}
-
-	var req models.CreatePageRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	var p models.Page
-	err = h.db.QueryRow(
-		context.Background(),
+	p, err := scanSeite(h.db.QueryRow(c.Request.Context(),
 		`INSERT INTO pages (scrapbook_id, title, content, image_url, page_order)
-		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING id, scrapbook_id, title, content, image_url, page_order, created_at, updated_at`,
-		scrapbookID, req.Title, req.Content, req.ImageURL, req.PageOrder,
-	).Scan(&p.ID, &p.ScrapbookID, &p.Title, &p.Content, &p.ImageURL, &p.PageOrder, &p.CreatedAt, &p.UpdatedAt)
+		 VALUES ($1, $2, $3, $4, (SELECT COALESCE(MAX(page_order), -1) + 1 FROM pages WHERE scrapbook_id = $1))
+		 RETURNING `+seitenSpalten, id, req.Title, req.Content, req.ImageURL))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create page"})
+		fehler(c, http.StatusInternalServerError, "Die Seite ließ sich nicht anlegen.")
 		return
 	}
-
+	h.beruehren(c, id)
 	c.JSON(http.StatusCreated, p)
 }
 
+func (h *PageHandler) Update(c *gin.Context) {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return
+	}
+	seite, ok := idParam(c, "pageId")
+	if !ok {
+		return
+	}
+	if err := sammlungZugriff(c.Request.Context(), h.db, id, c.GetInt("user_id"), true); err != nil {
+		zugriffsFehler(c, err)
+		return
+	}
+	req, ok := pruefeSeite(c)
+	if !ok {
+		return
+	}
+	p, err := scanSeite(h.db.QueryRow(c.Request.Context(),
+		`UPDATE pages SET title = $3, content = $4, image_url = $5, updated_at = NOW()
+		 WHERE id = $1 AND scrapbook_id = $2 RETURNING `+seitenSpalten, seite, id, req.Title, req.Content, req.ImageURL))
+	if errors.Is(err, pgx.ErrNoRows) {
+		fehler(c, http.StatusNotFound, "Diese Seite gibt es nicht.")
+		return
+	}
+	if err != nil {
+		fehler(c, http.StatusInternalServerError, "Die Seite ließ sich nicht speichern.")
+		return
+	}
+	h.beruehren(c, id)
+	c.JSON(http.StatusOK, p)
+}
+
 func (h *PageHandler) Delete(c *gin.Context) {
-	scrapbookID, err := strconv.Atoi(c.Param("id"))
+	id, ok := idParam(c, "id")
+	if !ok {
+		return
+	}
+	seite, ok := idParam(c, "pageId")
+	if !ok {
+		return
+	}
+	if err := sammlungZugriff(c.Request.Context(), h.db, id, c.GetInt("user_id"), true); err != nil {
+		zugriffsFehler(c, err)
+		return
+	}
+	tag, err := h.db.Exec(c.Request.Context(), `DELETE FROM pages WHERE id = $1 AND scrapbook_id = $2`, seite, id)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid scrapbook id"})
+		fehler(c, http.StatusInternalServerError, "Die Seite ließ sich nicht löschen.")
 		return
 	}
-	pageID, err := strconv.Atoi(c.Param("pageId"))
+	if tag.RowsAffected() == 0 {
+		fehler(c, http.StatusNotFound, "Diese Seite gibt es nicht.")
+		return
+	}
+	h.beruehren(c, id)
+	c.Status(http.StatusNoContent)
+}
+
+// Order setzt die Reihenfolge. Die Liste muss genau die Seiten der Sammlung
+// enthalten, sonst bleibt alles, wie es war.
+func (h *PageHandler) Order(c *gin.Context) {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return
+	}
+	if err := sammlungZugriff(c.Request.Context(), h.db, id, c.GetInt("user_id"), true); err != nil {
+		zugriffsFehler(c, err)
+		return
+	}
+	var req models.OrderRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		eingabeFehler(c, err)
+		return
+	}
+	ctx := c.Request.Context()
+	tx, err := h.db.Begin(ctx)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid page id"})
+		fehler(c, http.StatusInternalServerError, "Die Reihenfolge ließ sich nicht speichern.")
 		return
 	}
-
-	userID := c.GetInt("user_id")
-	var ownerID int
-	err = h.db.QueryRow(
-		context.Background(),
-		`SELECT user_id FROM scrapbooks WHERE id = $1`,
-		scrapbookID,
-	).Scan(&ownerID)
-	if err != nil || ownerID != userID {
-		c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
+	defer func() { _ = tx.Rollback(ctx) }()
+	var anzahl int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM pages WHERE scrapbook_id = $1`, id).Scan(&anzahl); err != nil {
+		fehler(c, http.StatusInternalServerError, "Die Reihenfolge ließ sich nicht speichern.")
 		return
 	}
-
-	tag, err := h.db.Exec(
-		context.Background(),
-		`DELETE FROM pages WHERE id = $1 AND scrapbook_id = $2`,
-		pageID, scrapbookID,
-	)
-	if err != nil || tag.RowsAffected() == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "page not found"})
+	gesehen := map[int]bool{}
+	for _, s := range req.IDs {
+		gesehen[s] = true
+	}
+	if len(req.IDs) != anzahl || len(gesehen) != anzahl {
+		fehler(c, http.StatusConflict, "Die Seiten haben sich inzwischen geändert. Bitte lade die Sammlung neu.")
 		return
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
+	for i, s := range req.IDs {
+		tag, err := tx.Exec(ctx, `UPDATE pages SET page_order = $3 WHERE id = $1 AND scrapbook_id = $2`, s, id, i)
+		if err != nil || tag.RowsAffected() != 1 {
+			fehler(c, http.StatusConflict, "Die Seiten haben sich inzwischen geändert. Bitte lade die Sammlung neu.")
+			return
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE scrapbooks SET updated_at = NOW() WHERE id = $1`, id); err != nil || tx.Commit(ctx) != nil {
+		fehler(c, http.StatusInternalServerError, "Die Reihenfolge ließ sich nicht speichern.")
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

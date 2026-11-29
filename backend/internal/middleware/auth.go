@@ -8,39 +8,61 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-func Auth(jwtSecret string) gin.HandlerFunc {
+// nutzerAusToken liest die Konto-ID aus einem Bearer-Token. Null heißt: kein
+// oder kein gültiges Token.
+func nutzerAusToken(c *gin.Context, geheimnis string) (int, bool) {
+	kopf := c.GetHeader("Authorization")
+	if !strings.HasPrefix(kopf, "Bearer ") {
+		return 0, false
+	}
+	token, err := jwt.Parse(strings.TrimPrefix(kopf, "Bearer "), func(t *jwt.Token) (any, error) {
+		return []byte(geheimnis), nil
+	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
+	if err != nil || !token.Valid {
+		return 0, false
+	}
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return 0, false
+	}
+	id, ok := claims["user_id"].(float64)
+	if !ok || id < 1 {
+		return 0, false
+	}
+	return int(id), true
+}
+
+// Auth verlangt eine gültige Anmeldung.
+func Auth(geheimnis string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		header := c.GetHeader("Authorization")
-		if header == "" || !strings.HasPrefix(header, "Bearer ") {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid authorization header"})
-			return
-		}
-
-		tokenString := strings.TrimPrefix(header, "Bearer ")
-		token, err := jwt.Parse(tokenString, func(t *jwt.Token) (interface{}, error) {
-			if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, jwt.ErrSignatureInvalid
-			}
-			return []byte(jwtSecret), nil
-		})
-		if err != nil || !token.Valid {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
-			return
-		}
-
-		claims, ok := token.Claims.(jwt.MapClaims)
+		id, ok := nutzerAusToken(c, geheimnis)
 		if !ok {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid claims"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Bitte melde dich an."})
 			return
 		}
+		c.Set("user_id", id)
+		c.Next()
+	}
+}
 
-		userID, ok := claims["user_id"].(float64)
-		if !ok {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid user_id in token"})
-			return
+// Optional setzt die Konto-ID, wenn eine gültige Anmeldung mitkommt, und lässt
+// die Anfrage sonst als Gast durch. Für alles, was öffentlich lesbar ist.
+func Optional(geheimnis string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if id, ok := nutzerAusToken(c, geheimnis); ok {
+			c.Set("user_id", id)
 		}
+		c.Next()
+	}
+}
 
-		c.Set("user_id", int(userID))
+// Sicherheitskopf setzt die Kopfzeilen, die jede Antwort tragen soll.
+func Sicherheitskopf() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		k := c.Writer.Header()
+		k.Set("X-Content-Type-Options", "nosniff")
+		k.Set("Referrer-Policy", "same-origin")
+		k.Set("X-Frame-Options", "DENY")
 		c.Next()
 	}
 }

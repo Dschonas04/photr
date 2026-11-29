@@ -1,52 +1,52 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import './stil.css';
-import Navbar from './components/Navbar';
-import Home from './pages/Home';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import CreateScrapbook from './pages/CreateScrapbook';
-import ViewScrapbook from './pages/ViewScrapbook';
+import Rahmen from './components/Rahmen';
+import { MeldungsAnbieter } from './components/Meldungen';
+import { KontoAnbieter, useKonto } from './konto';
+import Entdecken from './pages/Entdecken';
+import Meine from './pages/Meine';
+import Neu from './pages/Neu';
+import Sammlung from './pages/Sammlung';
+import { Anmelden, Registrieren } from './pages/Anmelden';
+import NichtGefunden from './pages/NichtGefunden';
 
-function PrivateRoute({ children }: { children: React.ReactNode }) {
-  const token = localStorage.getItem('token');
-  return token ? <>{children}</> : <Navigate to="/login" replace />;
+function NurAngemeldet({ children }: { children: ReactNode }) {
+  const { nutzer, bereit } = useKonto();
+  const ort = useLocation();
+  if (!bereit) return null;
+  return nutzer ? <>{children}</> : <Navigate to="/anmelden" replace state={{ zurueck: ort.pathname }} />;
 }
 
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<Navbar />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route
-          path="/dashboard"
-          element={
-            <PrivateRoute>
-              <Dashboard />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/scrapbooks/new"
-          element={
-            <PrivateRoute>
-              <CreateScrapbook />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/scrapbooks/:id"
-          element={
-            <PrivateRoute>
-              <ViewScrapbook />
-            </PrivateRoute>
-          }
-        />
-        </Route>
-      </Routes>
+      <KontoAnbieter>
+        <MeldungsAnbieter>
+          <Routes>
+            <Route element={<Rahmen />}>
+              <Route path="/" element={<Entdecken />} />
+              <Route path="/anmelden" element={<Anmelden />} />
+              <Route path="/registrieren" element={<Registrieren />} />
+              <Route path="/meine" element={<NurAngemeldet><Meine /></NurAngemeldet>} />
+              <Route path="/neu" element={<NurAngemeldet><Neu /></NurAngemeldet>} />
+              <Route path="/sammlung/:id" element={<Sammlung />} />
+              {/* Alte Adressen aus 1.x */}
+              <Route path="/dashboard" element={<Navigate to="/meine" replace />} />
+              <Route path="/login" element={<Navigate to="/anmelden" replace />} />
+              <Route path="/register" element={<Navigate to="/registrieren" replace />} />
+              <Route path="/scrapbooks/new" element={<Navigate to="/neu" replace />} />
+              <Route path="/scrapbooks/:id" element={<AlteSammlung />} />
+              <Route path="*" element={<NichtGefunden />} />
+            </Route>
+          </Routes>
+        </MeldungsAnbieter>
+      </KontoAnbieter>
     </BrowserRouter>
   );
+}
+
+function AlteSammlung() {
+  const id = useLocation().pathname.split('/').pop();
+  return <Navigate to={`/sammlung/${id}`} replace />;
 }

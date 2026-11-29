@@ -7,18 +7,21 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func NewPool(dsn string) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(context.Background(), dsn)
+func NewPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("unable to create connection pool: %w", err)
+		return nil, fmt.Errorf("Verbindung zur Datenbank: %w", err)
 	}
-	if err = pool.Ping(context.Background()); err != nil {
-		return nil, fmt.Errorf("unable to ping database: %w", err)
+	if err = pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("Datenbank antwortet nicht: %w", err)
 	}
 	return pool, nil
 }
 
-func Migrate(pool *pgxpool.Pool) error {
+// Migrate legt das Schema an und zieht ältere Stände nach. Jeder Schritt darf
+// beliebig oft laufen.
+func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	schema := `
 CREATE TABLE IF NOT EXISTS users (
     id         SERIAL PRIMARY KEY,
@@ -33,7 +36,7 @@ CREATE TABLE IF NOT EXISTS scrapbooks (
     user_id     INT          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title       VARCHAR(200) NOT NULL,
     description TEXT,
-    cover_color VARCHAR(20)  NOT NULL DEFAULT '#6366f1',
+    cover_color VARCHAR(20)  NOT NULL DEFAULT '#1b6ec2',
     is_public   BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
@@ -49,7 +52,26 @@ CREATE TABLE IF NOT EXISTS pages (
     created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
+
+-- Hochgeladene Bilder liegen in der Datenbank: dann gehört zu einer Sicherung
+-- nur die Datenbank, und mehrere Backends sehen dieselben Bilder.
+CREATE TABLE IF NOT EXISTS bilder (
+    name       VARCHAR(64)  PRIMARY KEY,
+    user_id    INT          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    mime       VARCHAR(40)  NOT NULL,
+    daten      BYTEA        NOT NULL,
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE scrapbooks ALTER COLUMN cover_color SET DEFAULT '#1b6ec2';
+UPDATE scrapbooks SET description = '' WHERE description IS NULL;
+UPDATE pages SET content = '' WHERE content IS NULL;
+UPDATE pages SET image_url = '' WHERE image_url IS NULL;
+CREATE INDEX IF NOT EXISTS scrapbooks_user_idx   ON scrapbooks (user_id);
+CREATE INDEX IF NOT EXISTS scrapbooks_public_idx ON scrapbooks (is_public, created_at DESC);
+CREATE INDEX IF NOT EXISTS pages_scrapbook_idx   ON pages (scrapbook_id, page_order);
+CREATE INDEX IF NOT EXISTS bilder_user_idx       ON bilder (user_id);
 `
-	_, err := pool.Exec(context.Background(), schema)
+	_, err := pool.Exec(ctx, schema)
 	return err
 }

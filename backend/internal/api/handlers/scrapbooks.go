@@ -1,12 +1,13 @@
 package handlers
 
 import (
-	"context"
+	"errors"
 	"net/http"
-	"strconv"
+	"strings"
 
 	"github.com/Dschonas04/photr/backend/internal/models"
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -18,137 +19,154 @@ func NewScrapbookHandler(db *pgxpool.Pool) *ScrapbookHandler {
 	return &ScrapbookHandler{db: db}
 }
 
-func (h *ScrapbookHandler) List(c *gin.Context) {
-	userID := c.GetInt("user_id")
+// Spalten einer Sammlung samt Seitenzahl und erstem Bild als Titelbild.
+const sammlungSpalten = `s.id, s.user_id, u.username, s.title, COALESCE(s.description, ''), s.cover_color, s.is_public,
+	(SELECT COUNT(*) FROM pages p WHERE p.scrapbook_id = s.id),
+	COALESCE((SELECT p.image_url FROM pages p WHERE p.scrapbook_id = s.id AND COALESCE(p.image_url, '') <> ''
+	          ORDER BY p.page_order, p.id LIMIT 1), ''),
+	s.created_at, s.updated_at
+	FROM scrapbooks s JOIN users u ON u.id = s.user_id`
 
-	rows, err := h.db.Query(
-		context.Background(),
-		`SELECT id, user_id, title, description, cover_color, is_public, created_at, updated_at
-		 FROM scrapbooks WHERE user_id = $1 ORDER BY created_at DESC`,
-		userID,
-	)
+func scanSammlung(row pgx.Row) (models.Scrapbook, error) {
+	var s models.Scrapbook
+	err := row.Scan(&s.ID, &s.UserID, &s.Owner, &s.Title, &s.Description, &s.CoverColor, &s.IsPublic,
+		&s.PageCount, &s.CoverImage, &s.CreatedAt, &s.UpdatedAt)
+	return s, err
+}
+
+func (h *ScrapbookHandler) liste(c *gin.Context, sql string, args ...any) {
+	rows, err := h.db.Query(c.Request.Context(), sql, args...)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not fetch scrapbooks"})
+		fehler(c, http.StatusInternalServerError, "Die Sammlungen ließen sich nicht laden.")
 		return
 	}
 	defer rows.Close()
-
-	var scrapbooks []models.Scrapbook
+	liste := []models.Scrapbook{}
 	for rows.Next() {
-		var s models.Scrapbook
-		if err := rows.Scan(&s.ID, &s.UserID, &s.Title, &s.Description, &s.CoverColor, &s.IsPublic, &s.CreatedAt, &s.UpdatedAt); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not scan row"})
+		s, err := scanSammlung(rows)
+		if err != nil {
+			fehler(c, http.StatusInternalServerError, "Die Sammlungen ließen sich nicht laden.")
 			return
 		}
-		scrapbooks = append(scrapbooks, s)
+		liste = append(liste, s)
 	}
-	if scrapbooks == nil {
-		scrapbooks = []models.Scrapbook{}
+	if rows.Err() != nil {
+		fehler(c, http.StatusInternalServerError, "Die Sammlungen ließen sich nicht laden.")
+		return
 	}
-	c.JSON(http.StatusOK, scrapbooks)
+	c.JSON(http.StatusOK, liste)
+}
+
+func (h *ScrapbookHandler) List(c *gin.Context) {
+	h.liste(c, `SELECT `+sammlungSpalten+` WHERE s.user_id = $1 ORDER BY s.updated_at DESC`, c.GetInt("user_id"))
 }
 
 func (h *ScrapbookHandler) ListPublic(c *gin.Context) {
-	rows, err := h.db.Query(
-		context.Background(),
-		`SELECT id, user_id, title, description, cover_color, is_public, created_at, updated_at
-		 FROM scrapbooks WHERE is_public = TRUE ORDER BY created_at DESC LIMIT 50`,
-	)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not fetch scrapbooks"})
-		return
-	}
-	defer rows.Close()
+	h.liste(c, `SELECT `+sammlungSpalten+` WHERE s.is_public ORDER BY s.updated_at DESC LIMIT 100`)
+}
 
-	var scrapbooks []models.Scrapbook
-	for rows.Next() {
-		var s models.Scrapbook
-		if err := rows.Scan(&s.ID, &s.UserID, &s.Title, &s.Description, &s.CoverColor, &s.IsPublic, &s.CreatedAt, &s.UpdatedAt); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not scan row"})
-			return
-		}
-		scrapbooks = append(scrapbooks, s)
+func pruefeSammlung(c *gin.Context) (models.ScrapbookRequest, bool) {
+	var req models.ScrapbookRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		eingabeFehler(c, err)
+		return req, false
 	}
-	if scrapbooks == nil {
-		scrapbooks = []models.Scrapbook{}
+	req.Title = strings.TrimSpace(req.Title)
+	req.Description = strings.TrimSpace(req.Description)
+	if req.Title == "" {
+		fehler(c, http.StatusBadRequest, "Bitte gib einen Titel an.")
+		return req, false
 	}
-	c.JSON(http.StatusOK, scrapbooks)
+	if req.CoverColor == "" {
+		req.CoverColor = "#1b6ec2"
+	}
+	if !farbeMuster.MatchString(req.CoverColor) {
+		fehler(c, http.StatusBadRequest, "Die Farbe muss als #RRGGBB angegeben sein.")
+		return req, false
+	}
+	return req, true
 }
 
 func (h *ScrapbookHandler) Create(c *gin.Context) {
-	userID := c.GetInt("user_id")
-
-	var req models.CreateScrapbookRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	req, ok := pruefeSammlung(c)
+	if !ok {
 		return
 	}
-
-	if req.CoverColor == "" {
-		req.CoverColor = "#6366f1"
-	}
-
-	var s models.Scrapbook
-	err := h.db.QueryRow(
-		context.Background(),
+	var id int
+	err := h.db.QueryRow(c.Request.Context(),
 		`INSERT INTO scrapbooks (user_id, title, description, cover_color, is_public)
-		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING id, user_id, title, description, cover_color, is_public, created_at, updated_at`,
-		userID, req.Title, req.Description, req.CoverColor, req.IsPublic,
-	).Scan(&s.ID, &s.UserID, &s.Title, &s.Description, &s.CoverColor, &s.IsPublic, &s.CreatedAt, &s.UpdatedAt)
+		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		c.GetInt("user_id"), req.Title, req.Description, req.CoverColor, req.IsPublic,
+	).Scan(&id)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create scrapbook"})
+		fehler(c, http.StatusInternalServerError, "Die Sammlung ließ sich nicht anlegen.")
 		return
 	}
+	h.einzeln(c, id, http.StatusCreated)
+}
 
-	c.JSON(http.StatusCreated, s)
+func (h *ScrapbookHandler) einzeln(c *gin.Context, id, code int) {
+	s, err := scanSammlung(h.db.QueryRow(c.Request.Context(), `SELECT `+sammlungSpalten+` WHERE s.id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		fehler(c, http.StatusNotFound, "Diese Sammlung gibt es nicht.")
+		return
+	}
+	if err != nil {
+		fehler(c, http.StatusInternalServerError, "Die Sammlung ließ sich nicht laden.")
+		return
+	}
+	uid := c.GetInt("user_id")
+	if !s.IsPublic && s.UserID != uid {
+		fehler(c, http.StatusNotFound, "Diese Sammlung gibt es nicht.")
+		return
+	}
+	s.CanEdit = uid != 0 && s.UserID == uid
+	c.JSON(code, s)
 }
 
 func (h *ScrapbookHandler) Get(c *gin.Context) {
-	id, err := strconv.Atoi(c.Param("id"))
+	id, ok := idParam(c, "id")
+	if !ok {
+		return
+	}
+	h.einzeln(c, id, http.StatusOK)
+}
+
+func (h *ScrapbookHandler) Update(c *gin.Context) {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return
+	}
+	if err := sammlungZugriff(c.Request.Context(), h.db, id, c.GetInt("user_id"), true); err != nil {
+		zugriffsFehler(c, err)
+		return
+	}
+	req, ok := pruefeSammlung(c)
+	if !ok {
+		return
+	}
+	_, err := h.db.Exec(c.Request.Context(),
+		`UPDATE scrapbooks SET title = $2, description = $3, cover_color = $4, is_public = $5, updated_at = NOW()
+		 WHERE id = $1`, id, req.Title, req.Description, req.CoverColor, req.IsPublic)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		fehler(c, http.StatusInternalServerError, "Die Sammlung ließ sich nicht speichern.")
 		return
 	}
-
-	var s models.Scrapbook
-	err = h.db.QueryRow(
-		context.Background(),
-		`SELECT id, user_id, title, description, cover_color, is_public, created_at, updated_at
-		 FROM scrapbooks WHERE id = $1`,
-		id,
-	).Scan(&s.ID, &s.UserID, &s.Title, &s.Description, &s.CoverColor, &s.IsPublic, &s.CreatedAt, &s.UpdatedAt)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "scrapbook not found"})
-		return
-	}
-
-	userID := c.GetInt("user_id")
-	if !s.IsPublic && s.UserID != userID {
-		c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
-		return
-	}
-
-	c.JSON(http.StatusOK, s)
+	h.einzeln(c, id, http.StatusOK)
 }
 
 func (h *ScrapbookHandler) Delete(c *gin.Context) {
-	id, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+	id, ok := idParam(c, "id")
+	if !ok {
 		return
 	}
-	userID := c.GetInt("user_id")
-
-	tag, err := h.db.Exec(
-		context.Background(),
-		`DELETE FROM scrapbooks WHERE id = $1 AND user_id = $2`,
-		id, userID,
-	)
-	if err != nil || tag.RowsAffected() == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "scrapbook not found or access denied"})
+	if err := sammlungZugriff(c.Request.Context(), h.db, id, c.GetInt("user_id"), true); err != nil {
+		zugriffsFehler(c, err)
 		return
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
+	if _, err := h.db.Exec(c.Request.Context(), `DELETE FROM scrapbooks WHERE id = $1`, id); err != nil {
+		fehler(c, http.StatusInternalServerError, "Die Sammlung ließ sich nicht löschen.")
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

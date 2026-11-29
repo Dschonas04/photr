@@ -1,25 +1,31 @@
-import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useKonto } from '../konto';
+import { ABGEMELDET } from '../api/client';
 
 // Rahmen wie in Nexora: Seitenleiste links mit Konto unten, Inhalt rechts.
 // Einklappen (Strg+\), Breite und Darstellung regelt /darstellung.js.
 const klasse = ({ isActive }: { isActive: boolean }) => (isActive ? 'aktiv' : '');
+const kuerzel = (n: string) => n.split(/[\s._-]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
-export default function Navbar() {
+export default function Rahmen() {
+  const { nutzer, abmelden } = useKonto();
   const navigate = useNavigate();
-  useLocation();
-  const token = localStorage.getItem('token');
+  const ort = useLocation();
 
-  function logout() {
-    localStorage.removeItem('token');
-    navigate('/login');
-  }
+  useEffect(() => {
+    const weg = () => navigate('/anmelden', { state: { zurueck: ort.pathname } });
+    window.addEventListener(ABGEMELDET, weg);
+    return () => window.removeEventListener(ABGEMELDET, weg);
+  }, [navigate, ort.pathname]);
 
-  const marke = (
-    <Link className="marke" to="/"><img src="/favicon.svg" alt="" width={22} height={22} />Photr</Link>
-  );
+  useEffect(() => { document.getElementById('hauptinhalt')?.scrollTo(0, 0); }, [ort.pathname]);
+
+  const marke = <Link className="marke" to="/"><img src="/favicon.svg" alt="" width={22} height={22} />Photr</Link>;
 
   return (
     <div className="app">
+      <a className="sprung" href="#hauptinhalt">Zum Inhalt</a>
       <header className="kopfzeile">
         <button type="button" className="symbolknopf" id="menueknopf" aria-label="Menü">☰</button>
         {marke}
@@ -32,33 +38,33 @@ export default function Navbar() {
         </div>
         <nav className="leistenmenue" aria-label="Hauptmenü">
           <NavLink to="/" end className={klasse}>Entdecken</NavLink>
-          {token ? (
+          {nutzer ? (
             <>
-              <NavLink to="/dashboard" className={klasse}>Meine Sammlungen</NavLink>
-              <NavLink to="/scrapbooks/new" className={klasse}>Neue Sammlung</NavLink>
+              <NavLink to="/meine" className={klasse}>Meine Sammlungen</NavLink>
+              <NavLink to="/neu" className={klasse}>Neue Sammlung</NavLink>
             </>
           ) : (
-            <>
-              <NavLink to="/login" className={klasse}>Anmelden</NavLink>
-              <NavLink to="/register" className={klasse}>Registrieren</NavLink>
-            </>
+            <NavLink to="/anmelden" className={klasse}>Anmelden</NavLink>
           )}
         </nav>
         <div className="leistenfuss">
           <button type="button" className="konto-knopf" id="kontoknopf" aria-haspopup="true" aria-expanded="false">
-            <span className="konto-name">{token ? 'Konto' : 'Darstellung'}</span><span className="konto-pfeil">▾</span>
+            {nutzer && <span className="kuerzel" aria-hidden="true">{kuerzel(nutzer.username)}</span>}
+            <span className="konto-name">{nutzer ? nutzer.username : 'Darstellung'}</span>
+            <span className="konto-pfeil">▾</span>
           </button>
           <div className="konto-menue" id="kontomenue" hidden>
+            {nutzer && <div className="konto-menue-kopf"><strong>{nutzer.username}</strong><span className="muted">{nutzer.email}</span></div>}
             <div className="konto-menue-titel">Grundton</div>
             <div className="wahl" data-toene="" />
             <div className="konto-menue-titel">Akzent</div>
             <div className="wahl" data-akzente="" />
-            {token && <button type="button" className="konto-menue-zeile" onClick={logout}>Abmelden</button>}
+            {nutzer && <button type="button" className="konto-menue-zeile" onClick={() => { abmelden(); navigate('/'); }}>Abmelden</button>}
           </div>
         </div>
         <div className="leiste-kante" title="Ziehen ändert die Breite, Doppelklick setzt sie zurück" />
       </aside>
-      <div className="inhalt">
+      <div className="inhalt" id="hauptinhalt" tabIndex={-1}>
         <Outlet />
       </div>
     </div>

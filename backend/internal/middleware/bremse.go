@@ -1,0 +1,67 @@
+package middleware
+
+import (
+	"sync"
+	"time"
+)
+
+// Bremse zählt Fehlversuche je Schlüssel (etwa IP oder E-Mail) in einem
+// Zeitfenster. Wer die Grenze erreicht, muss warten, bis das Fenster abläuft.
+type Bremse struct {
+	mu      sync.Mutex
+	grenze  int
+	fenster time.Duration
+	jetzt   func() time.Time
+	eintrag map[string]*versuche
+}
+
+type versuche struct {
+	anzahl int
+	beginn time.Time
+}
+
+func NeueBremse(grenze int, fenster time.Duration) *Bremse {
+	return &Bremse{grenze: grenze, fenster: fenster, jetzt: time.Now, eintrag: map[string]*versuche{}}
+}
+
+// Gesperrt sagt, ob der Schlüssel gerade warten muss.
+func (b *Bremse) Gesperrt(schluessel string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	v, ok := b.eintrag[schluessel]
+	if !ok {
+		return false
+	}
+	if b.jetzt().Sub(v.beginn) > b.fenster {
+		delete(b.eintrag, schluessel)
+		return false
+	}
+	return v.anzahl >= b.grenze
+}
+
+// Fehlschlag zählt einen Fehlversuch.
+func (b *Bremse) Fehlschlag(schluessel string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	now := b.jetzt()
+	if len(b.eintrag) > 10000 {
+		for k, v := range b.eintrag {
+			if now.Sub(v.beginn) > b.fenster {
+				delete(b.eintrag, k)
+			}
+		}
+	}
+	v, ok := b.eintrag[schluessel]
+	if !ok || now.Sub(v.beginn) > b.fenster {
+		b.eintrag[schluessel] = &versuche{anzahl: 1, beginn: now}
+		return
+	}
+	v.anzahl++
+}
+
+// Erfolg vergisst den Schlüssel.
+func (b *Bremse) Erfolg(schluessel string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.eintrag, schluessel)
+}

@@ -8,12 +8,16 @@ export interface User {
 export interface Scrapbook {
   id: number;
   user_id: number;
+  owner: string;
   title: string;
   description: string;
   cover_color: string;
   is_public: boolean;
+  page_count: number;
+  cover_image: string;
   created_at: string;
   updated_at: string;
+  can_edit?: boolean;
 }
 
 export interface Page {
@@ -31,3 +35,6 @@ export interface AuthResponse {
   token: string;
   user: User;
 }
+
+export type SammlungEingabe = Pick<Scrapbook, 'title' | 'description' | 'cover_color' | 'is_public'>;
+export type SeitenEingabe = Pick<Page, 'title' | 'content' | 'image_url'>;

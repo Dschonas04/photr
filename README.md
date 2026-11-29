@@ -27,7 +27,7 @@ Bilder teilen: Sammlungen anlegen, mit Fotos und Text füllen und öffentlich od
 - **Teilen:** öffentliche Sammlungen lassen sich ohne Anmeldung ansehen, der Link ist mit einem Klick kopiert. Private sieht nur, wer sie angelegt hat.
 - **Aussehen wie Nexora:** Seitenleiste (einklappen mit Strg+\\, Breite ziehen), Grundton grau, weiß oder dunkel und Akzentfarbe im Kontomenü, für Telefon und Desktop.
 
-**Sicherheit:** Passwörter mit bcrypt, mindestens 10 Zeichen; nach 10 Fehlversuchen je Adresse oder Konto 15 Minuten Pause. Ohne `JWT_SECRET` mit mindestens 32 Zeichen startet das Backend nicht. Bilder werden am Inhalt geprüft, nicht am Dateinamen, und mit eigener Content-Security-Policy ausgeliefert. Die Weboberfläche läuft mit strenger CSP ohne Inline-Skripte.
+**Sicherheit:** Passwörter mit bcrypt, mindestens 10 Zeichen; nach 10 Fehlversuchen für ein Konto von derselben Adresse 15 Minuten Pause (ohne dass Fremde ein Konto für alle aussperren können). Ohne `JWT_SECRET` mit mindestens 32 Zeichen startet das Backend nicht. Bilder werden am Inhalt geprüft, nicht am Dateinamen, und mit eigener Content-Security-Policy ausgeliefert. Die Weboberfläche läuft mit strenger CSP ohne Inline-Skripte.
 
 ## Technologie-Stack
 

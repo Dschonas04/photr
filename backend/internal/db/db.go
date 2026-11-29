@@ -71,6 +71,21 @@ CREATE INDEX IF NOT EXISTS scrapbooks_user_idx   ON scrapbooks (user_id);
 CREATE INDEX IF NOT EXISTS scrapbooks_public_idx ON scrapbooks (is_public, created_at DESC);
 CREATE INDEX IF NOT EXISTS pages_scrapbook_idx   ON pages (scrapbook_id, page_order);
 CREATE INDEX IF NOT EXISTS bilder_user_idx       ON bilder (user_id);
+
+-- E-Mail-Adressen ohne Rücksicht auf Groß- und Kleinschreibung eindeutig.
+-- Ältere Stände durften „A@x.de“ und „a@x.de“ getrennt haben; die bleiben, wie
+-- sie sind, und der Index kommt erst, wenn keine solchen Paare mehr da sind.
+UPDATE users u SET email = lower(u.email)
+ WHERE u.email <> lower(u.email)
+   AND NOT EXISTS (SELECT 1 FROM users v WHERE v.id <> u.id AND lower(v.email) = lower(u.email));
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM users GROUP BY lower(email) HAVING COUNT(*) > 1) THEN
+    CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (lower(email));
+  ELSE
+    RAISE WARNING 'Photr: E-Mail-Adressen unterscheiden sich nur in der Schreibweise, Index users_email_lower_idx fehlt';
+  END IF;
+END $$;
 `
 	_, err := pool.Exec(ctx, schema)
 	return err

@@ -67,6 +67,30 @@ func TestAblauf(t *testing.T) {
 	if code, _, _ := los("POST", "/api/auth/login", "", map[string]string{"email": "LENA@beispiel.de", "password": "ein-langes-passwort"}); code != 200 {
 		t.Fatalf("Anmeldung mit anderer Schreibweise: %d", code)
 	}
+	if code, _, _ := los("POST", "/api/auth/register", "", map[string]string{"username": "lena2", "email": "LENA@BEISPIEL.DE", "password": "ein-langes-passwort"}); code != 409 {
+		t.Fatalf("E-Mail in anderer Schreibweise doppelt: %d", code)
+	}
+
+	// Fehlversuche sperren Adresse und Konto zusammen, nicht das Konto für alle.
+	anmelden := func(adresse, passwort string) int {
+		b, _ := json.Marshal(map[string]string{"email": "tom@beispiel.de", "password": passwort})
+		q := httptest.NewRequest("POST", "/api/auth/login", bytes.NewReader(b))
+		q.Header.Set("Content-Type", "application/json")
+		q.Header.Set("X-Forwarded-For", "203.0.113.99")
+		q.RemoteAddr = adresse + ":4000"
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, q)
+		return w.Code
+	}
+	for i := 0; i < 10; i++ {
+		anmelden("198.51.100.7", "falsch")
+	}
+	if code := anmelden("198.51.100.7", "ein-langes-passwort"); code != 429 {
+		t.Fatalf("Angreifer nicht gebremst: %d", code)
+	}
+	if code := anmelden("198.51.100.8", "ein-langes-passwort"); code != 200 {
+		t.Fatalf("Tom von anderer Adresse ausgesperrt: %d", code)
+	}
 
 	code, s, _ := los("POST", "/api/scrapbooks", lena, map[string]any{"title": "Privat", "cover_color": "#2ea043"})
 	if code != 201 || s["can_edit"] != true || s["owner"] != "lena" {

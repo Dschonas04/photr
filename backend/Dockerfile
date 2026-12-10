@@ -7,7 +7,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" -o /server ./cmd/server
 
 # Runtime stage
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk --no-cache add ca-certificates tzdata && adduser -D -H -u 10001 photr
 COPY --from=builder /server /app/server
 USER photr

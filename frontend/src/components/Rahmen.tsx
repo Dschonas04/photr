@@ -55,7 +55,7 @@ export default function Rahmen() {
           </button>
           <div className="konto-menue" id="kontomenue" hidden>
             {nutzer && <div className="konto-menue-kopf"><strong>{nutzer.username}</strong><span className="muted">{nutzer.email}</span></div>}
-            <div className="konto-menue-titel">Grundton</div>
+            <div className="konto-menue-titel">Darstellung</div>
             <div className="wahl" data-toene="" />
             <div className="konto-menue-titel">Akzent</div>
             <div className="wahl" data-akzente="" />

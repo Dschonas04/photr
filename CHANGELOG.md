@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+## 2.1.0: 2026-12-22
+
+### Geändert
+- Neues Aussehen aus dem Baukasten: farbige Seitenleiste, gerade Kanten, dichtere Tabellen, hell oder dunkel. Der Ton Grauweiß entfällt.
+
 ## 2.0.4: 2026-11-29
 
 ### Behoben

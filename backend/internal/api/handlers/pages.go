@@ -52,6 +52,10 @@ func (h *PageHandler) List(c *gin.Context) {
 		}
 		seiten = append(seiten, p)
 	}
+	if rows.Err() != nil {
+		fehler(c, http.StatusInternalServerError, "Die Seiten ließen sich nicht laden.")
+		return
+	}
 	c.JSON(http.StatusOK, seiten)
 }
 

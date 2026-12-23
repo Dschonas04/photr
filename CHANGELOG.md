@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+## 2.3.0: 2026-12-23
+
+### Geändert
+- Aussehen wie Nexora: warmes Hellgrau, helle Seitenleiste, runde Ecken. Schwarz bleibt der Akzent, die Linien-Symbole bleiben. Grauweiß, Reinweiß und Dunkel sind wieder wählbar.
+
 ## 2.2.0: 2026-12-23
 
 ### Geändert

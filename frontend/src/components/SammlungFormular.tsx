@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SammlungEingabe } from '../types';
 
-export const FARBEN = ['#1b6ec2', '#2ea043', '#8250df', '#bf5b04', '#cf222e', '#57606a', '#d4a72c'];
+export const FARBEN = ['#000000', '#1b6ec2', '#2ea043', '#8250df', '#bf5b04', '#cf222e', '#57606a', '#d4a72c'];
 
 export default function SammlungFormular({ start, knopf, speichern, abbrechen }: {
   start: SammlungEingabe;

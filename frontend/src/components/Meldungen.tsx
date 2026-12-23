@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Symbol } from './Symbol';
 
 // Kurze Meldungen unten rechts und Rückfragen als eigenes Fenster statt
 // window.confirm: gleich im Aussehen, mit Tastatur bedienbar.
@@ -59,7 +60,7 @@ export function Fenster({ titel, schliessen, children, schmal }: { titel: string
       <div className={`fenster karte${schmal ? ' schmal' : ''}`} role="dialog" aria-modal="true" aria-label={titel}>
         <div className="fensterkopf">
           <h2>{titel}</h2>
-          <button type="button" className="symbolknopf" onClick={schliessen} aria-label="Schließen">✕</button>
+          <button type="button" className="symbolknopf" onClick={schliessen} aria-label="Schließen"><Symbol name="x" /></button>
         </div>
         {children}
       </div>

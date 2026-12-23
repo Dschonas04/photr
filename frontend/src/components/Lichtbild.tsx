@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { Page } from '../types';
+import { Symbol } from './Symbol';
 
 // Großansicht eines Bildes; Pfeiltasten blättern durch die Seiten mit Bild.
 export default function Lichtbild({ seiten, index, setzen }: { seiten: Page[]; index: number; setzen: (i: number | null) => void }) {
@@ -20,9 +21,9 @@ export default function Lichtbild({ seiten, index, setzen }: { seiten: Page[]; i
         <img src={s.image_url} alt={s.title} />
         <figcaption>{s.title}<span>{index + 1} / {seiten.length}</span></figcaption>
       </figure>
-      {index > 0 && <button type="button" className="blaettern links" aria-label="Vorheriges Bild" onClick={(e) => { e.stopPropagation(); setzen(index - 1); }}>‹</button>}
-      {index < seiten.length - 1 && <button type="button" className="blaettern rechts" aria-label="Nächstes Bild" onClick={(e) => { e.stopPropagation(); setzen(index + 1); }}>›</button>}
-      <button type="button" className="schliessen" aria-label="Schließen" onClick={() => setzen(null)}>✕</button>
+      {index > 0 && <button type="button" className="blaettern links" aria-label="Vorheriges Bild" onClick={(e) => { e.stopPropagation(); setzen(index - 1); }}><Symbol name="chevron-left" /></button>}
+      {index < seiten.length - 1 && <button type="button" className="blaettern rechts" aria-label="Nächstes Bild" onClick={(e) => { e.stopPropagation(); setzen(index + 1); }}><Symbol name="chevron-right" /></button>}
+      <button type="button" className="schliessen" aria-label="Schließen" onClick={() => setzen(null)}><Symbol name="x" /></button>
     </div>
   );
 }

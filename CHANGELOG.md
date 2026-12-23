@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+## 2.2.0: 2026-12-23
+
+### Geändert
+- Schwarz und Weiß statt Blau: schwarze Seitenleiste, schwarze Knöpfe, im dunklen Ton weiße. Ein anderer Akzent bleibt im Kontomenü wählbar.
+- Linien-Symbole (Lucide) in Menü und Knöpfen statt Schriftzeichen.
+
 ## 2.1.0: 2026-12-22
 
 ### Geändert

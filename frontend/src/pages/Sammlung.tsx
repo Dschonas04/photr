@@ -5,6 +5,7 @@ import type { Page, Scrapbook } from '../types';
 import { Fenster, useMeldungen } from '../components/Meldungen';
 import SammlungFormular from '../components/SammlungFormular';
 import SeitenFormular from '../components/SeitenFormular';
+import { Symbol } from '../components/Symbol';
 import Lichtbild from '../components/Lichtbild';
 import NichtGefunden from './NichtGefunden';
 import { useTitel } from '../hooks/titel';
@@ -37,7 +38,7 @@ export default function Sammlung() {
 
   if (zustand === 'fehlt') return <NichtGefunden text="Diese Sammlung gibt es nicht, oder sie ist privat." />;
   if (zustand === 'fehler') return <main><div className="fehler" role="alert">{fehler} <button type="button" className="klein" onClick={laden}>Erneut versuchen</button></div></main>;
-  if (!sammlung) return <main className="schmal"><div className="platzhalter titel" /><div className="platzhalter block" /></main>;
+  if (!sammlung) return <main className="schmal"><span className="skelett titel" /><span className="skelett block" /></main>;
 
   const darf = !!sammlung.can_edit;
   const mitBild = seiten.filter((p) => p.image_url);
@@ -75,20 +76,21 @@ export default function Sammlung() {
 
   return (
     <main className="schmal">
-      <div className="titelband" style={{ background: sammlung.cover_color }} />
       <div className="leiste">
-        <h1>{sammlung.title}</h1>
+        <h1><span className="farbe-zeichen" style={{ background: sammlung.cover_color }} />{sammlung.title}</h1>
         {darf && <>
           {sammlung.is_public && <button type="button" onClick={linkKopieren}>Link kopieren</button>}
           <button type="button" onClick={() => setBearbeiten(true)}>Bearbeiten</button>
-          <button type="button" className="gefahr" onClick={sammlungLoeschen}>Löschen</button>
+          <button type="button" className="leise gefahr" onClick={sammlungLoeschen}>Löschen</button>
         </>}
         {!darf && sammlung.is_public && <button type="button" onClick={linkKopieren}>Link kopieren</button>}
       </div>
-      <p className="muted metazeile">
-        <span className={sammlung.is_public ? 'pille info' : 'pille'}>{sammlung.is_public ? 'Öffentlich' : 'Privat'}</span>
-        {' '}von {sammlung.owner} · {seiten.length === 1 ? '1 Seite' : `${seiten.length} Seiten`} · geändert am {datum(sammlung.updated_at)}
-      </p>
+      <div className="labels metazeile">
+        <span className="pille">{sammlung.is_public ? 'Öffentlich' : 'Privat'}</span>
+        <span>von {sammlung.owner}</span>
+        <span>{seiten.length === 1 ? '1 Seite' : `${seiten.length} Seiten`}</span>
+        <span>geändert am {datum(sammlung.updated_at)}</span>
+      </div>
       {sammlung.description && <p className="beschreibung">{sammlung.description}</p>}
 
       {seiten.length === 0 && (
@@ -126,10 +128,10 @@ export default function Sammlung() {
                 <h2>{p.title}</h2>
                 {darf && (
                   <div className="seitenwerkzeug">
-                    <button type="button" className="klein" disabled={i === 0} onClick={() => verschieben(i, -1)} aria-label="Nach oben" title="Nach oben">↑</button>
-                    <button type="button" className="klein" disabled={i === seiten.length - 1} onClick={() => verschieben(i, 1)} aria-label="Nach unten" title="Nach unten">↓</button>
-                    <button type="button" className="klein" onClick={() => setSeiteInArbeit(p.id)}>Bearbeiten</button>
-                    <button type="button" className="klein gefahr" onClick={() => seiteLoeschen(p)}>Löschen</button>
+                    <button type="button" className="klein leise nursymbol" disabled={i === 0} onClick={() => verschieben(i, -1)} aria-label="Nach oben" title="Nach oben"><Symbol name="chevron-up" /></button>
+                    <button type="button" className="klein leise nursymbol" disabled={i === seiten.length - 1} onClick={() => verschieben(i, 1)} aria-label="Nach unten" title="Nach unten"><Symbol name="chevron-down" /></button>
+                    <button type="button" className="klein leise" onClick={() => setSeiteInArbeit(p.id)}>Bearbeiten</button>
+                    <button type="button" className="klein leise gefahr" onClick={() => seiteLoeschen(p)}>Löschen</button>
                   </div>
                 )}
               </div>
@@ -142,10 +144,11 @@ export default function Sammlung() {
       {darf && (
         <>
           <h2>Neue Seite</h2>
-          <div className="karte">
+          <div className="karte formularkarte">
             <SeitenFormular
               start={{ title: '', content: '', image_url: '' }}
               knopf="Seite hinzufügen"
+              zurueckhaltend={seiteInArbeit !== null || bearbeiten}
               speichern={async (d) => {
                 try {
                   const neu = await seitenApi.create(id, d);

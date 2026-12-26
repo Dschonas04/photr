@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
+import './basis.css';
 import './stil.css';
 import Rahmen from './components/Rahmen';
 import { MeldungsAnbieter } from './components/Meldungen';

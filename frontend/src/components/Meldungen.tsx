@@ -32,14 +32,14 @@ export function MeldungsAnbieter({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ melden, fragen }}>
       {children}
       <div className="meldungen" role="status" aria-live="polite">
-        {meldungen.map((m) => <div key={m.id} className={`meldung ${m.art}`}>{m.text}</div>)}
+        {meldungen.map((m) => <div key={m.id} className={m.art === 'fehler' ? 'fehler' : 'erfolg'}>{m.text}</div>)}
       </div>
       {frage && (
         <Fenster titel="Bist du sicher?" schliessen={() => beantworten(false)} schmal>
-          <p style={{ marginTop: 0 }}>{frage.text}</p>
-          <div className="knopfreihe rechts">
+          <p>{frage.text}</p>
+          <div className="knopfgruppe">
             <button type="button" onClick={() => beantworten(false)}>Abbrechen</button>
-            <button type="button" className={frage.gefahr ? 'gefahr-voll' : 'primaer'} autoFocus onClick={() => beantworten(true)}>{frage.knopf}</button>
+            <button type="button" className={frage.gefahr ? 'gefahr voll' : 'primaer'} autoFocus onClick={() => beantworten(true)}>{frage.knopf}</button>
           </div>
         </Fenster>
       )}

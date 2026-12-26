@@ -88,7 +88,7 @@ export function Registrieren() {
               <input id="email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               <label htmlFor="passwort">Passwort</label>
               <input id="passwort" type="password" autoComplete="new-password" required minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-              <span className="klein muted">Mindestens 10 Zeichen.</span>
+              <p className="feld-hilfe">Mindestens 10 Zeichen.</p>
               <button className="primaer breit-knopf" disabled={laeuft}>{laeuft ? 'Wird angelegt …' : 'Konto anlegen'}</button>
             </form>
             <p className="unten muted">Schon registriert? <Link to="/anmelden">Anmelden</Link></p>

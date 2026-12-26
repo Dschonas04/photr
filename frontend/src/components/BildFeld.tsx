@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Symbol } from './Symbol';
 import { bilder, meldung } from '../api/client';
 
 // Bild hochladen (auswählen, hineinziehen, einfügen) oder eine https-Adresse angeben.
@@ -26,9 +27,9 @@ export default function BildFeld({ wert, aendern }: { wert: string; aendern: (ur
     return (
       <div className="bildfeld voll">
         <img src={wert} alt="" />
-        <div className="knopfreihe">
+        <div className="knopfgruppe">
           <button type="button" className="klein" onClick={() => eingabe.current?.click()} disabled={laedt}>Ersetzen</button>
-          <button type="button" className="klein gefahr" onClick={() => aendern('')}>Entfernen</button>
+          <button type="button" className="klein leise gefahr" onClick={() => aendern('')}>Entfernen</button>
         </div>
         <input ref={eingabe} type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden onChange={(e) => hochladen(e.target.files?.[0])} />
       </div>
@@ -48,12 +49,12 @@ export default function BildFeld({ wert, aendern }: { wert: string; aendern: (ur
         onDrop={(e) => { e.preventDefault(); setUeber(false); hochladen(e.dataTransfer.files[0]); }}
         onPaste={(e) => hochladen(e.clipboardData.files[0])}
       >
-        {laedt ? 'Wird hochgeladen …' : <><strong>Bild hierher ziehen</strong> oder klicken zum Auswählen<span className="klein muted">JPEG, PNG, GIF oder WebP</span></>}
+        {laedt ? 'Wird hochgeladen …' : <><Symbol name="images" /><strong>Bild hierher ziehen</strong> oder klicken zum Auswählen<span className="klein muted">JPEG, PNG, GIF oder WebP</span></>}
       </div>
       <input ref={eingabe} type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden onChange={(e) => hochladen(e.target.files?.[0])} />
-      {fehler && <div className="feldfehler">{fehler}</div>}
+      {fehler && <div className="feldfehler" role="alert">{fehler}</div>}
       {adresse ? (
-        <input style={{ marginTop: 8 }} type="url" placeholder="https://…" autoFocus
+        <input style={{ marginTop: 8 }} type="url" aria-label="Bildadresse" placeholder="https://…" autoFocus
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const v = e.currentTarget.value.trim(); if (v.startsWith('https://')) aendern(v); else setFehler('Bitte eine Adresse mit https:// angeben.'); } }}
           onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v.startsWith('https://')) aendern(v); }} />
       ) : (

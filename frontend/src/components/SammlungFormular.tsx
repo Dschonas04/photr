@@ -19,7 +19,7 @@ export default function SammlungFormular({ start, knopf, speichern, abbrechen }:
   }
 
   return (
-    <form onSubmit={absenden}>
+    <form onSubmit={absenden} className="formular">
       <label htmlFor="titel">Titel</label>
       <input id="titel" type="text" required maxLength={200} autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
       <label htmlFor="beschreibung">Beschreibung</label>
@@ -31,13 +31,13 @@ export default function SammlungFormular({ start, knopf, speichern, abbrechen }:
             className={form.cover_color === c ? 'aktiv' : ''} style={{ background: c }} onClick={() => setForm({ ...form, cover_color: c })} />
         ))}
       </div>
-      <div className="haken">
-        <input type="checkbox" id="oeffentlich" checked={form.is_public} onChange={(e) => setForm({ ...form, is_public: e.target.checked })} />
-        <label htmlFor="oeffentlich">Öffentlich: jeder kann die Sammlung ohne Anmeldung ansehen</label>
-      </div>
-      <div className="knopfreihe">
+      <label className="schalter">
+        <input type="checkbox" role="switch" checked={form.is_public} onChange={(e) => setForm({ ...form, is_public: e.target.checked })} /> Öffentlich
+      </label>
+      <p className="feld-hilfe">Jeder kann die Sammlung ohne Anmeldung ansehen.</p>
+      <div className="knopfgruppe">
         <button className="primaer" disabled={laeuft || !form.title.trim()}>{laeuft ? 'Wird gespeichert …' : knopf}</button>
-        {abbrechen && <button type="button" onClick={abbrechen}>Abbrechen</button>}
+        {abbrechen && <button type="button" className="leise" onClick={abbrechen}>Abbrechen</button>}
       </div>
     </form>
   );

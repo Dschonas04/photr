@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { meldung, scrapbooks } from '../api/client';
 import type { Scrapbook } from '../types';
-import SammlungKarte from '../components/SammlungKarte';
+import SammlungKarte, { SammlungenLaden } from '../components/SammlungKarte';
 import { useTitel } from '../hooks/titel';
 
 export default function Meine() {
@@ -23,7 +23,7 @@ export default function Meine() {
       {fehler ? (
         <div className="fehler" role="alert">{fehler}</div>
       ) : !liste ? (
-        <div className="sammlungen">{[0, 1, 2].map((i) => <div key={i} className="sammlung platzhalter" />)}</div>
+        <SammlungenLaden />
       ) : liste.length === 0 ? (
         <div className="leer">
           <strong>Noch keine Sammlungen</strong>
@@ -32,7 +32,7 @@ export default function Meine() {
         </div>
       ) : (
         <>
-          <p className="muted unterzeile">{liste.length === 1 ? '1 Sammlung' : `${liste.length} Sammlungen`}, zuletzt geänderte zuerst.</p>
+          <p className="unterzeile">{liste.length === 1 ? '1 Sammlung' : `${liste.length} Sammlungen`}, zuletzt geänderte zuerst.</p>
           <div className="sammlungen">{liste.map((b) => <SammlungKarte key={b.id} s={b} />)}</div>
         </>
       )}

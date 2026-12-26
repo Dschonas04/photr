@@ -11,7 +11,7 @@ export default function Neu() {
   return (
     <main className="schmal">
       <h1>Neue Sammlung</h1>
-      <div className="karte">
+      <div className="karte formularkarte">
         <SammlungFormular
           start={{ title: '', description: '', cover_color: FARBEN[0], is_public: false }}
           knopf="Sammlung anlegen"

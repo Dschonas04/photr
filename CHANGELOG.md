@@ -3,7 +3,7 @@
 ## Unveröffentlicht
 
 ### Geändert
-- Aussehen nach dem Designsystem im Baukasten (0.14.0): dessen `basis.css` liegt jetzt unverändert unter `frontend/src/basis.css`, `stil.css` enthält nur noch Eigenes.
+- Aussehen nach dem Designsystem im Baukasten (0.14.1): dessen `basis.css` liegt jetzt unverändert unter `frontend/src/basis.css`, `stil.css` enthält nur noch Eigenes.
 - Labels sind normaler Text ohne Fläche und Rahmen. Die Farbe einer Sammlung steht als kleines Quadrat vor dem Titel, Sammlungen ohne Bild zeigen ein neutrales Titelfeld.
 - Meldungen sind neutral mit farbigem Strich links, Rot füllt nur noch den Knopf in der Rückfrage. Formulare höchstens 560 px breit, „Öffentlich“ ist ein Schalter.
 
